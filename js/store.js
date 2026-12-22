@@ -3,10 +3,10 @@
 // ruft er changed() auf, die Oberfläche zeichnet sich dann neu.
 import {
   Fmt, ShiftPoint, AbrechnungRows, normalizeTask, normalizeShift, taskToJson, uuid,
-  clinics, isPoliceLocation, autoEndTime, shiftDate, parseKm,
+  clinics, isPoliceLocation, autoEndTime, shiftDate, parseKm, applyReasons, isVisitOf,
 } from './logic.js';
 
-export const APP_VERSION = '2.2.5';
+export const APP_VERSION = '2.3.0';
 
 const ls = {
   get(key) {
@@ -38,6 +38,7 @@ export const S = {
   dialogs: [],
   snackbar: null,
   detailTaskID: null,
+  shiftDetailID: null, // Detailseite über dem Fahrtenbuch
   picker: null, // { id, title, titles, onSelected }
 };
 
@@ -100,6 +101,7 @@ export const location = (title) => (title ? S.locations.find((l) => l.title === 
 export function setScreen(screen) {
   S.screen = screen;
   S.drawerOpen = false;
+  S.shiftDetailID = null;
   changed();
   window.scrollTo(0, 0);
 }
@@ -146,6 +148,16 @@ export function openTask(id) {
 
 export function closeTask() {
   S.detailTaskID = null;
+  changed();
+}
+
+export function openShiftDetail(id) {
+  S.shiftDetailID = id;
+  changed();
+}
+
+export function closeShiftDetail() {
+  S.shiftDetailID = null;
   changed();
 }
 
@@ -212,6 +224,7 @@ function applyEndPoint(shift, endPoint) {
 function finishShift(id, km, endPoint) {
   const shift = findShift(id);
   if (!shift) return;
+  applyReasons(shift, S.tasks);
   applyEndPoint(shift, endPoint);
   shift.kmEnd = km;
   shift.isActive = false;
@@ -234,6 +247,7 @@ export function checkAutoEnd() {
   let didChange = false;
   for (const s of S.shifts) {
     if (s.isActive && s.autoEndAt !== null && now >= s.autoEndAt) {
+      applyReasons(s, S.tasks);
       s.isActive = false;
       s.autoEndPending = true;
       s.endPointPending = true;
@@ -395,8 +409,7 @@ export function taskLongPressed(id) {
   }
 }
 
-const visitIndex = (task, shift) => shift.visited.findIndex((v) =>
-  v.title === task.title && (v.assignedBy ?? null) === (task.assignedBy ?? null) && v.timestamp === task.completedAt);
+const visitIndex = (task, shift) => shift.visited.findIndex((v) => isVisitOf(v, task));
 
 function reactivate(id) {
   const pos = S.tasks.findIndex((t) => t.id === id);
@@ -495,6 +508,7 @@ export function updateShift(id, change) {
 
 export function setKm(id, start, end) {
   updateShift(id, (shift) => {
+    if (end && shift.isActive) applyReasons(shift, S.tasks);
     shift.kmStart = start || null;
     shift.kmEnd = end || null;
     if (end) {
@@ -517,9 +531,61 @@ export function addEndpoint(id, text) {
   updateShift(id, (s) => s.visited.push({ title: text, timestamp: Fmt.timestamp(), assignedBy: null }));
 }
 
-// Langes Drücken im Fahrtenbuch: direkt „Dienst löschen?“ (Nachtragen per Tipp bzw. in der Abrechnung).
-export function shiftLongPressed(id) {
-  confirmDeleteShift(id);
+/** Vorhandenen Endpunkt ersetzen, sonst anhängen (nie zwei Endpunkte hintereinander). */
+export function changeEndPoint(id, endPoint) {
+  updateShift(id, (s) => {
+    if (AbrechnungRows.endPoint(s) === null) applyEndPoint(s, endPoint);
+    else s.visited[s.visited.length - 1].title = endPoint;
+    s.endPointPending = false;
+  });
+}
+
+/** Laufender Dienst: im Fahrtenbuch lässt sich nur der Start-km ergänzen. */
+export const isRunning = (shift) => shift.isActive && shift.kmEnd === null;
+
+export function editKm(id) {
+  const shift = findShift(id);
+  if (!shift) return;
+  if (isRunning(shift)) present({ type: 'startKmEdit', shiftID: id, onSaved: () => showSnackbar('Start-km gespeichert') });
+  else present({ type: 'kmEdit', shiftID: id, onSaved: () => showSnackbar('Kilometerstand aktualisiert') });
+}
+
+/** ⋮-Menü eines Dienstes, in der Liste und auf der Detailseite (ShiftMenu.kt). */
+export function openShiftMenu(id) {
+  const shift = findShift(id);
+  if (!shift) return;
+  const title = `Dienst ${shift.label} vom ${shift.date}`;
+  const missing = (km) => !(km || '').trim();
+  const items = [];
+  if (isRunning(shift)) {
+    items.push([missing(shift.kmStart) ? 'Start-km nachtragen' : 'Start-km ändern', () => editKm(id)]);
+  } else {
+    if (S.shiftDetailID !== id) items.push(['Details anzeigen', () => openShiftDetail(id)]);
+    items.push([missing(shift.kmStart) || missing(shift.kmEnd) ? 'Kilometer nachtragen' : 'Kilometer anzeigen/ändern', () => editKm(id)]);
+    items.push(['Start-/Endpunkt ändern', () => openPointMenu(id)]);
+    items.push(['Dienst löschen', () => confirmDeleteShift(id), 'danger']);
+  }
+  present({
+    type: 'menu', title, options: items.map(([label]) => label),
+    danger: items.findIndex(([, , style]) => style === 'danger'),
+    onSelect: (i) => items[i][1](),
+  });
+}
+
+function openPointMenu(id) {
+  const shift = findShift(id);
+  if (!shift) return;
+  const saved = () => showSnackbar('Gespeichert');
+  present({
+    type: 'menu', title: 'Start-/Endpunkt',
+    options: [`Startpunkt: ${shift.startPoint || 'fehlt'}`, `Endpunkt: ${AbrechnungRows.endPoint(shift) || 'fehlt'}`],
+    onSelect: (i) => (i === 0
+      ? present({ type: 'startPointEdit', shiftID: id, onSaved: saved })
+      : present({
+        type: 'point', title: 'Endpunkt', closable: true,
+        onSelect: (endPoint) => { changeEndPoint(id, endPoint); saved(); },
+      })),
+  });
 }
 
 function confirmDeleteShift(id) {
@@ -528,7 +594,7 @@ function confirmDeleteShift(id) {
   present({
     type: 'confirm',
     title: 'Dienst löschen',
-    message: `Möchtest du den Dienst "${shift.label}" vom ${shift.date} wirklich löschen?\n\nKilometerstände und alle angefahrenen Wachen/Orte dieses Dienstes werden dabei entfernt.`,
+    message: `Möchtest du den Dienst "${shift.label}" vom ${shift.date} wirklich löschen?\n\nKilometerstände und alle Aufträge dieses Dienstes werden dabei entfernt.`,
     confirmLabel: 'Löschen',
     onConfirm: () => deleteShift(id),
   });
@@ -541,6 +607,7 @@ function deleteShift(id) {
   if (index < 0) return;
   const shift = S.shifts[index];
   S.shifts = S.shifts.filter((s) => s.id !== id);
+  if (S.shiftDetailID === id) S.shiftDetailID = null;
   saveShifts();
   showSnackbar('Dienst gelöscht', 'Rückgängig', () => {
     const shifts = [...S.shifts];

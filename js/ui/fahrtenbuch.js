@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
-import { S, setScreen, present, showSnackbar, shiftLongPressed, hooks } from '../store.js';
+import { S, setScreen, openShiftDetail, openShiftMenu, editKm, isRunning, hooks } from '../store.js';
 import { Fmt, drivenKm } from '../logic.js';
-import { TopBar, usePress } from './common.js';
+import { TopBar } from './common.js';
 import { Icon } from './icons.js';
 
 /** Fahrtenbuch: alle Dienste nach Monat gruppiert, auf-/zuklappbar (FahrtenbuchActivity.kt). */
@@ -54,7 +54,7 @@ function MonthHeader({ monthKey, shifts, expanded, onClick }) {
 }
 
 function ShiftRow({ shift }) {
-  const running = shift.isActive && shift.kmEnd === null;
+  const running = isRunning(shift);
   let missingKm = null;
   // Laufender Dienst: nur Start-km kann fehlen (Startpunkt ist Pflicht beim Start).
   if (running) {
@@ -67,11 +67,8 @@ function ShiftRow({ shift }) {
     else if (noStart) missingKm = 'Fehlt: Start-km';
   }
   const driven = drivenKm(shift);
-  const press = usePress(() => {
-    if (missingKm && running) present({ type: 'startKmEdit', shiftID: shift.id, onSaved: () => showSnackbar('Start-km gespeichert') });
-    else if (missingKm) present({ type: 'kmEdit', shiftID: shift.id, onSaved: () => showSnackbar('Kilometerstand aktualisiert') });
-    else present({ type: 'shiftDetails', shiftID: shift.id });
-  }, () => shiftLongPressed(shift.id));
+  // Fehlende km (und beim laufenden Dienst der Start-km) direkt nachtragen, sonst die Details öffnen.
+  const open = () => (running || missingKm ? editKm(shift.id) : openShiftDetail(shift.id));
 
   let state;
   if (running) {
@@ -81,19 +78,14 @@ function ShiftRow({ shift }) {
   else if (missingKm) state = html`<div class="state" style=${{ color: 'var(--warning)' }}>${missingKm}</div>`;
   else state = html`<div class="secondary" style=${{ fontSize: '15px', marginTop: '4px' }}>${Fmt.km(shift.kmStart)} → ${Fmt.km(shift.kmEnd)} km</div>`;
 
-  return html`<div class="shift-row row" role="button" tabindex="0" ...${press}
-      aria-description="Lange drücken: löschen"
-      onKeyDown=${(e) => { if (e.key === 'Enter') press.onClick(e); }}>
+  return html`<div class="shift-row row" role="button" tabindex="0" onClick=${open}
+      onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(); }}>
     <div class="shift-badge">${shift.label}</div>
     <div class="grow"><div class="date">${shift.date}</div>${state}</div>
-    ${missingKm
-    // Eigene 48-px-Tippfläche: direkt zu den Dienst-Details, die übrige Zeile öffnet das Nachtragen.
-    ? html`<button class="shift-details-btn" aria-label=${`Details zu Dienst ${shift.label} vom ${shift.date}`}
-        onPointerDown=${(e) => e.stopPropagation()} onPointerUp=${(e) => e.stopPropagation()}
-        onKeyDown=${(e) => e.stopPropagation()}
-        onClick=${(e) => { e.stopPropagation(); present({ type: 'shiftDetails', shiftID: shift.id }); }}>
-        <${Icon} name="chevronRight" size=${24} stroke=${2.8} />
-      </button>`
-    : !running && driven !== null && html`<div class="km"><strong>${Fmt.km(driven)}</strong><span class="secondary">km</span></div>`}
+    ${!running && driven !== null && html`<div class="km"><strong>${Fmt.km(driven)}</strong><span class="secondary">km</span></div>`}
+    <button class="shift-menu-btn" aria-label=${`Optionen zu Dienst ${shift.label} vom ${shift.date}`}
+      onClick=${(e) => { e.stopPropagation(); openShiftMenu(shift.id); }}>
+      <${Icon} name="more" size=${24} />
+    </button>
   </div>`;
 }

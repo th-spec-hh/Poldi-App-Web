@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { AbrechnungRows, Fmt, normalizeShift, autoEndTime, shiftDate } from '../js/logic.js';
+import { AbrechnungRows, Fmt, normalizeShift, normalizeTask, applyReasons, autoEndTime, shiftDate } from '../js/logic.js';
 import { makePdf, checkBlankForm } from '../js/xfa.js';
 
 function shift(date, label, start, kmStart, kmEnd, ...stops) {
@@ -135,10 +135,52 @@ test('PDF-Probelauf', { skip: !blank || !existsSync(blank) ? 'POLDI_BLANK_PDF ni
 });
 
 test('Fahrtenbuch-Details: Eintrags- und Erledigt-Zeit', () => {
-  assert.equal(Fmt.visitTimes({ timestamp: '10:47, 20.10.2026', addedAt: '09:12, 20.10.2026' }), '20.10. 09.12 / 10.47');
-  assert.equal(Fmt.visitTimes({ timestamp: '00:15, 21.10.2026', addedAt: '23:40, 20.10.2026' }), '20.10. 23.40 / 21.10. 00.15');
-  assert.equal(Fmt.visitTimes({ timestamp: '10:47, 20.10.2026' }), '20.10. 10.47');
-  assert.equal(Fmt.visitTimes({ timestamp: '' }), null);
+  const times = (timestamp, addedAt) => Fmt.orderTimes({ timestamp, addedAt });
+  assert.equal(times('08:05, 20.10.2026', '07:20, 20.10.2026'), 'Eingetragen 07:20 · Erledigt 08:05 · 45 min');
+  assert.equal(times('10:47, 20.10.2026', '09:42, 20.10.2026'), 'Eingetragen 09:42 · Erledigt 10:47 · 1 h 05 min');
+  assert.equal(times('00:15, 21.10.2026', '23:40, 20.10.2026'), 'Eingetragen 20.10. 23:40 · Erledigt 21.10. 00:15 · 35 min');
+  assert.equal(times('09:00, 20.10.2026', '09:42, 20.10.2026'), 'Eingetragen 09:42 · Erledigt 09:00');
+  assert.equal(times('10:47, 20.10.2026', null), 'Erledigt 10:47');
+  assert.equal(times('', null), null);
+  assert.equal(Fmt.dateWithWeekday('22.12.2026'), 'Dienstag, 22.12.2026');
   const s = normalizeShift({ visited: [{ title: 'PK 11', timestamp: '10:47, 20.10.2026', addedAt: '09:12, 20.10.2026' }] });
   assert.equal(s.visited[0].addedAt, '09:12, 20.10.2026');
+});
+
+test('Gründe werden beim Dienstende so übernommen, wie sie in der Liste stehen', () => {
+  const visit = (title, timestamp, addedAt, extra = {}) => ({ title, timestamp, addedAt, assignedBy: null, ...extra });
+  const s = normalizeShift({
+    isActive: true,
+    visited: [
+      visit('PK 11', '10:00, 20.10.2026', '09:00, 20.10.2026', { hasBtm: true }),
+      visit('PK 11', '10:00, 20.10.2026', '09:30, 20.10.2026'),
+      visit('UKE', '11:00, 20.10.2026', '10:30, 20.10.2026', { assignedBy: 'PK 21' }),
+    ],
+  });
+  const done = (o) => normalizeTask({ isDone: true, ...o });
+  applyReasons(s, [
+    // Gleicher Ort, gleiche Minute, andere Reihenfolge: über die Eintragszeit zugeordnet.
+    done({ title: 'PK 11', completedAt: '10:00, 20.10.2026', addedAt: '09:30, 20.10.2026', hasVf: true }),
+    done({ title: 'PK 11', completedAt: '10:00, 20.10.2026', addedAt: '09:00, 20.10.2026', hasAlk: true }),
+    // Anderer Auftraggeber und offener Einsatz: kein Treffer.
+    done({ title: 'UKE', completedAt: '11:00, 20.10.2026', assignedBy: 'PK 22', hasBtm: true }),
+    normalizeTask({ title: 'UKE', assignedBy: 'PK 21', hasBtm: true }),
+  ]);
+  const flags = s.visited.map((v) => [v.hasBtm, v.hasAlk, v.hasVf]);
+  assert.deepEqual(flags, [[false, true, false], [false, false, true], [false, false, false]]);
+});
+
+test('Gründe überstehen Speichern und Laden, Altdaten haben keine', () => {
+  const s = normalizeShift({ visited: [{ title: 'PK 11', timestamp: '', hasBtm: true }, { title: 'PK 14', timestamp: '' }] });
+  const again = normalizeShift(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(again, s);
+  assert.equal(again.visited[0].hasBtm, true);
+  assert.equal(again.visited[1].hasBtm, false);
+});
+
+test('Gründe ändern die Abrechnung nicht', () => {
+  const plain = s2();
+  const flagged = s2();
+  flagged.visited.forEach((v) => Object.assign(v, { hasBtm: true, hasAlk: true, hasVf: true }));
+  assert.deepEqual(AbrechnungRows.build([flagged]), AbrechnungRows.build([plain]));
 });

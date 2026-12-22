@@ -7,6 +7,7 @@ import { Fmt } from './logic.js';
 import { pickFile, shareOrDownload } from './files.js';
 import { MainView } from './ui/main.js';
 import { FahrtenbuchView } from './ui/fahrtenbuch.js';
+import { ShiftDetailPage } from './ui/shiftdetail.js';
 import { AbrechnungView } from './ui/abrechnung.js';
 import { DialogHost } from './ui/dialogs.js';
 import { TaskDetailSheet } from './ui/detail.js';
@@ -40,6 +41,7 @@ function App() {
   const snackBottom = S.screen === 'fahrtenbuch' ? 16 : 120;
   return html`
     ${screen}
+    <${ShiftDetailPage} />
     ${S.snackbar && html`<div class="snackbar-wrap" key=${S.snackbar.id} style=${{ bottom: `calc(${snackBottom}px + var(--safe-bottom))` }}>
       <div class="snackbar" role="status">
         <span>${S.snackbar.message}</span>

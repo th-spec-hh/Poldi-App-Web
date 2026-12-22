@@ -33,6 +33,9 @@ export function Icon({ name, size = 24, stroke = 2.4 }) {
   if (name === 'clearCircle') {
     return html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`;
   }
+  if (name === 'more') {
+    return html`<svg class="icon" width=${size} height=${size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>`;
+  }
   if (name === 'grip') {
     const dots = [];
     for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) dots.push(html`<circle cx=${3 + c * 11} cy=${3 + r * 10} r="3"/>`);

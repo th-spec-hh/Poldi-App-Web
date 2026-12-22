@@ -150,16 +150,11 @@ svg.icon { display: block; flex: none; }
   background: var(--surface); border-radius: 28px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.15);
   animation: pop 0.18s ease-out;
 }
-/* Dienst-Details: etwas breiter, damit Ort und Zeiten nebeneinander passen. */
-.dialog.wide { width: calc(100% + 16px); max-width: 576px; margin: 0 -8px; }
-.visit-row { display: flex; align-items: center; gap: 12px; }
-.visit-row .grow { flex: 1; min-width: 0; }
-.visit-times { flex: none; white-space: nowrap; font-size: 12px; color: var(--handle); }
-.shift-details-btn {
+.shift-menu-btn {
   width: 48px; height: 48px; margin-right: -12px; flex: none; display: flex; align-items: center; justify-content: center;
-  border: 0; background: none; color: var(--ink-muted); border-radius: 24px; cursor: pointer;
+  border: 0; background: none; color: var(--primary); border-radius: 24px; cursor: pointer;
 }
-.shift-details-btn:active { background: var(--divider); }
+.shift-menu-btn:active { background: var(--divider); }
 .dialog-head { display: flex; align-items: center; gap: 8px; padding: 20px 16px 8px 24px; }
 .dialog-head h2 { flex: 1; margin: 0; font-size: 26px; font-weight: 700; color: var(--primary); }
 .dialog-body { padding: 12px 24px 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -172,6 +167,7 @@ svg.icon { display: block; flex: none; }
 .list-row { display: flex; flex-direction: column; width: 100%; }
 .list-row::before { content: ''; height: 1px; background: var(--divider); }
 .list-row > span { display: flex; align-items: center; min-height: 66px; padding: 0 24px; font-size: 24px; font-weight: 500; }
+.list-row.danger { color: var(--danger); }
 .shift-option { font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; display: flex; gap: 14px; }
 .shift-option b { font-weight: 500; width: 82px; }
 
@@ -273,6 +269,30 @@ svg.icon { display: block; flex: none; }
 .shift-row .km { text-align: right; flex: none; }
 .shift-row .km strong { display: block; font-size: 26px; color: var(--primary); }
 .list-gap { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------- Detailseite eines Dienstes ---------- */
+.shift-page { position: fixed; inset: 0; z-index: 20; background: var(--background); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.shift-page .content { padding-bottom: calc(24px + var(--safe-bottom)); }
+.shift-page-date { text-align: center; font-size: 17px; color: var(--ink-muted); margin-bottom: 16px; }
+.figures { display: flex; gap: 12px; }
+.figure { flex: 1; padding: 14px 8px; text-align: center; }
+.figure strong { display: block; font-size: 24px; color: var(--primary); }
+.figure span { font-size: 15px; color: var(--ink-muted); }
+.timeline { padding: 6px 16px; }
+.tl-row { position: relative; padding: 8px 0 8px 26px; }
+.tl-row::before { content: ''; position: absolute; left: 0; top: 17px; width: 10px; height: 10px; border-radius: 5px; background: var(--primary); }
+.tl-row.point { font-size: 17px; color: var(--ink-muted); }
+.tl-row.point::before { top: 14px; }
+.tl-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.tl-head strong { flex: 1; min-width: 0; font-size: 20px; overflow-wrap: anywhere; }
+.tl-sub { font-size: 15px; color: var(--ink-muted); margin-top: 2px; }
+.reasons { display: flex; gap: 6px; flex: none; }
+.reason { padding: 3px 11px; border-radius: 14px; font-size: 15px; font-weight: 700; color: var(--on-primary); }
+.billing { padding: 14px 16px; font-size: 17px; line-height: 1.5; }
+.billing strong { display: block; font-size: 19px; }
+.billing .complete { color: var(--active); }
+.billing .missing { color: var(--warning); }
+.billing .muted { color: var(--ink-muted); }
 
 /* ---------- Abrechnung ---------- */
 .info-card { display: block; width: 100%; padding: 16px; text-align: left; }

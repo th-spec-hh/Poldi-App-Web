@@ -2,12 +2,12 @@ import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import {
   S, dismiss, present, findShift, updateShift, setKm, addEndpoint, header, setString, showSnackbar,
 } from '../store.js';
-import { Fmt, ShiftPoint, shiftOptions, AbrechnungRows, drivenKm, parseKm } from '../logic.js';
+import { Fmt, ShiftPoint, shiftOptions, AbrechnungRows, parseKm } from '../logic.js';
 import { CloseButton, TextField, FilterChip } from './common.js';
 import { Icon } from './icons.js';
 
 /** Wie setCancelable() auf Android: Tipp neben den Dialog schließt ihn. */
-const cancelable = new Set(['confirm', 'shiftDetails', 'kmEdit', 'startKmEdit', 'startPointEdit', 'endpointEdit', 'menu',
+const cancelable = new Set(['confirm', 'kmEdit', 'startKmEdit', 'startPointEdit', 'endpointEdit', 'menu',
   'completeShift', 'personalData', 'message']);
 
 /** Zeigt den obersten Dialog über allen Screens (Android: MaterialAlertDialog). */
@@ -33,8 +33,8 @@ function close(item) {
 }
 
 /** Rahmen eines Dialogs: Titel (26 px bold) mit optionalem ✕, Inhalt, Textbuttons. */
-function DialogCard({ title, onClose, buttons = [], flush = false, wide = false, children }) {
-  return html`<div class=${'dialog' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label=${title}>
+function DialogCard({ title, onClose, buttons = [], flush = false, children }) {
+  return html`<div class="dialog" role="dialog" aria-modal="true" aria-label=${title}>
     <div class="dialog-head">
       <h2>${title}</h2>
       ${onClose && html`<${CloseButton} onClick=${onClose} />`}
@@ -46,12 +46,13 @@ function DialogCard({ title, onClose, buttons = [], flush = false, wide = false,
   </div>`;
 }
 
-function ListRow({ onClick, children, label }) {
-  return html`<button class="list-row pressable" onClick=${onClick} aria-label=${label}><span>${children}</span></button>`;
+function ListRow({ onClick, children, label, danger }) {
+  return html`<button class=${'list-row pressable' + (danger ? ' danger' : '')} onClick=${onClick} aria-label=${label}><span>${children}</span></button>`;
 }
 
-function OptionList({ options, onSelect, close }) {
-  return options.map((option, i) => html`<${ListRow} onClick=${() => { close(); onSelect(i); }}>${option}<//>`);
+// danger: Index des roten Eintrags (Löschen).
+function OptionList({ options, onSelect, close, danger = -1 }) {
+  return options.map((option, i) => html`<${ListRow} danger=${i === danger} onClick=${() => { close(); onSelect(i); }}>${option}<//>`);
 }
 
 function DialogContent({ item, close }) {
@@ -71,7 +72,7 @@ function DialogContent({ item, close }) {
       <//>`;
     case 'menu':
       return html`<${DialogCard} title=${item.title} onClose=${close} flush>
-        <${OptionList} options=${item.options} close=${close} onSelect=${item.onSelect} />
+        <${OptionList} options=${item.options} danger=${item.danger} close=${close} onSelect=${item.onSelect} />
       <//>`;
     case 'km':
       return html`<${KmDialog} item=${item} close=${close} />`;
@@ -83,8 +84,6 @@ function DialogContent({ item, close }) {
       return html`<${DialogCard} title=${item.title} buttons=${[...(item.buttons || []).map(([l, fn]) => [l, () => { close(); fn(); }]), ['OK', close]]}>
         <p>${item.text}</p>
       <//>`;
-    case 'shiftDetails':
-      return html`<${ShiftDetailsDialog} id=${item.shiftID} close=${close} />`;
     case 'kmEdit':
       return html`<${KmEditDialog} id=${item.shiftID} close=${close} onSaved=${item.onSaved} />`;
     case 'startKmEdit':
@@ -178,38 +177,6 @@ function EndpointDialog({ id, close, onSaved }) {
       </div>
       <${TextField} label="Endpunkt" value=${text} placeholder="z. B. Wohnung" numeric=${false} maxLength=${null}
         error=${error} capitalize="sentences" onInput=${(v) => { setText(v); setError(null); }} onEnter=${save} />
-    </div>
-  <//>`;
-}
-
-// ---------- Dienst-Details (Fahrtenbuch) ----------
-
-function ShiftDetailsDialog({ id, close }) {
-  const shift = findShift(id);
-  if (!shift) return null;
-  const driven = drivenKm(shift);
-  // Letzter Eintrag ist der Endpunkt, wenn er Arbeit/Wohnung ist (nur bei beendetem Dienst).
-  const endIndex = !shift.isActive && AbrechnungRows.endPoint(shift) !== null ? shift.visited.length - 1 : -1;
-  const line = { fontSize: '17px', padding: '6px 0' };
-  return html`<${DialogCard} title=${`Dienst ${shift.label}`} onClose=${close} wide>
-    <div style=${{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <div style=${{ fontSize: '20px', fontWeight: 700 }}>${shift.date}</div>
-      <div style=${{ fontSize: '17px' }}>Kilometer Anfang: ${shift.kmStart ? Fmt.km(shift.kmStart) : '-'}</div>
-      <div style=${{ fontSize: '17px' }}>Kilometer Ende: ${shift.kmEnd ? Fmt.km(shift.kmEnd) : '-'}</div>
-      ${driven !== null && html`<div style=${{ fontSize: '17px', fontWeight: 700, color: 'var(--primary)' }}>Gefahren: ${Fmt.km(driven)} km</div>`}
-      <div class="section" style=${{ marginTop: '14px' }}>Angefahrene Orte</div>
-      ${shift.startPoint && html`<div class="secondary" style=${line}>Start: ${shift.startPoint}</div>`}
-      ${shift.visited.length === 0
-    ? html`<div class="secondary">Keine Einträge</div>`
-    : shift.visited.map((v, i) => {
-      const suffix = v.assignedBy ? ` (Auftrag: ${v.assignedBy})` : '';
-      return i === endIndex
-        ? html`<div class="secondary" style=${line}>Ende: ${v.title}${suffix}</div>`
-        : html`<div class="visit-row" style=${line}>
-            <span class="grow">${v.title}${suffix}</span>
-            ${Fmt.visitTimes(v) && html`<span class="visit-times" aria-label=${`Eingetragen und erledigt: ${Fmt.visitTimes(v)}`}>${Fmt.visitTimes(v)}</span>`}
-          </div>`;
-    })}
     </div>
   <//>`;
 }

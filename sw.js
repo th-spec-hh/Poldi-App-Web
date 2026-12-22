@@ -21,6 +21,7 @@ const FILES = [
   'js/ui/picker.js',
   'js/ui/dialogs.js',
   'js/ui/fahrtenbuch.js',
+  'js/ui/shiftdetail.js',
   'js/ui/abrechnung.js',
   'vendor/preact-htm.js',
   'vendor/pdf-lib.min.js',

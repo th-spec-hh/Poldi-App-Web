@@ -5,6 +5,14 @@
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
+/** Zerlegt "HH:mm, dd.MM.yyyy"; null bei Altdaten ohne Datum. */
+function parseTimestamp(timestamp) {
+  const m = /^(\d{1,2}):(\d{2}), (\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(timestamp ?? '').trim());
+  if (!m) return null;
+  const [time, date] = m[0].split(', ');
+  return { time, date, ms: new Date(+m[5], +m[4] - 1, +m[3], +m[1], +m[2]).getTime() };
+}
+
 export const Fmt = {
   /** Zeitstempel wie auf Android: "HH:mm, dd.MM.yyyy". */
   timestamp(d = new Date()) {
@@ -28,22 +36,32 @@ export const Fmt = {
   },
 
   /**
-   * Zeiten für die Fahrtenbuch-Details: "20.10. 09.12 / 10.47" (eingetragen / erledigt),
-   * an verschiedenen Tagen "20.10. 23.40 / 21.10. 00.15", bei Altdaten nur "20.10. 10.47".
+   * Zeiten eines Auftrags auf der Detailseite: "Eingetragen 07:20 · Erledigt 08:05 · 45 min".
+   * Altdaten ohne Eintragszeit zeigen nur "Erledigt …"; an verschiedenen Tagen steht das Datum dabei.
    */
-  visitTimes(visit) {
-    const split = (ts) => {
-      const parts = (ts || '').split(',').map((p) => p.trim());
-      if (parts.length !== 2 || !parts[0] || parts[1].length < 6) return null;
-      return { time: parts[0].replace(':', '.'), date: parts[1].slice(0, 6) };
-    };
-    const done = split(visit.timestamp);
+  orderTimes(visit) {
+    const done = parseTimestamp(visit.timestamp);
     if (!done) return null;
-    const added = split(visit.addedAt);
-    if (!added) return `${done.date} ${done.time}`;
-    return added.date === done.date
-      ? `${added.date} ${added.time} / ${done.time}`
-      : `${added.date} ${added.time} / ${done.date} ${done.time}`;
+    const added = parseTimestamp(visit.addedAt);
+    if (!added) return `Erledigt ${done.time}`;
+    const day = (t) => (added.date === done.date ? '' : `${t.date.slice(0, 6)} `);
+    const parts = [`Eingetragen ${day(added)}${added.time}`, `Erledigt ${day(done)}${done.time}`];
+    const minutes = Math.round((done.ms - added.ms) / 60000);
+    if (minutes >= 0 && minutes <= 1440) parts.push(Fmt.duration(minutes));
+    return parts.join(' · ');
+  },
+
+  /** "45 min", ab einer Stunde "1 h 05 min". */
+  duration(minutes) {
+    return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${pad2(minutes % 60)} min`;
+  },
+
+  /** "22.12.2026" → "Dienstag, 22.12.2026" */
+  dateWithWeekday(date) {
+    const t = parseTimestamp(`00:00, ${date}`);
+    if (!t) return date;
+    const names = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+    return `${names[new Date(t.ms).getDay()]}, ${date}`;
   },
 
   /** Tausendertrennung mit schmalem geschütztem Leerzeichen (U+202F), z. B. „123 456“. */
@@ -158,11 +176,38 @@ export function normalizeShift(s) {
         assignedBy: v.assignedBy ?? null,
         // Zeitpunkt des Eintragens (fehlt bei Altdaten und Start-/Endpunkt).
         addedAt: v.addedAt ?? null,
+        // Gründe, beim Dienstende aus der Einsatzliste übernommen (siehe applyReasons).
+        hasBtm: !!v.hasBtm,
+        hasAlk: !!v.hasAlk,
+        hasVf: !!v.hasVf,
       }))
       : [],
     autoEndAt: typeof s.autoEndAt === 'number' ? s.autoEndAt : null,
   };
 }
+
+/**
+ * Gründe (BtM/Alk/VF) der erledigten Einsätze in die Besuche des Dienstes übernehmen, so wie sie
+ * beim Dienstende in der Liste stehen. Muss laufen, bevor die Einsatzliste geleert wird.
+ */
+export function applyReasons(shift, tasks) {
+  const used = new Set();
+  for (const task of tasks) {
+    if (!task.isDone) continue;
+    const matches = shift.visited
+      .map((v, i) => i)
+      .filter((i) => !used.has(i) && isVisitOf(shift.visited[i], task));
+    // Derselbe Ort zweimal in derselben Minute erledigt: dann zählt auch der Zeitpunkt des Eintragens.
+    const index = matches.find((i) => (shift.visited[i].addedAt || '') === (task.addedAt || '')) ?? matches[0];
+    if (index === undefined) continue;
+    used.add(index);
+    Object.assign(shift.visited[index], { hasBtm: task.hasBtm, hasAlk: task.hasAlk, hasVf: task.hasVf });
+  }
+}
+
+/** Gehört der Fahrtenbuch-Besuch zu diesem erledigten Einsatz? */
+export const isVisitOf = (visit, task) => visit.title === task.title
+  && (visit.assignedBy ?? null) === (task.assignedBy ?? null) && visit.timestamp === task.completedAt;
 
 const number = (s) => {
   if (s === null || s === undefined) return null;

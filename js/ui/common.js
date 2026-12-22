@@ -1,11 +1,14 @@
 import { html, useRef, useLayoutEffect } from '../../vendor/preact-htm.js';
 import { Icon } from './icons.js';
 
-export function TopBar({ title, icon, label, onAction }) {
+/** `end`: optionaler zweiter Knopf rechts ({ icon, label, onAction }). */
+export function TopBar({ title, icon, label, onAction, end }) {
   return html`<header class="topbar">
     <button class="icon-btn pressable" aria-label=${label} onClick=${onAction}><${Icon} name=${icon} size=${26} /></button>
     <h1>${title}</h1>
-    <div class="spacer56"></div>
+    ${end
+    ? html`<button class="icon-btn pressable" aria-label=${end.label} onClick=${end.onAction}><${Icon} name=${end.icon} size=${26} /></button>`
+    : html`<div class="spacer56"></div>`}
   </header>`;
 }
 
