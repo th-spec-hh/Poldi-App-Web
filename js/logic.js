@@ -53,7 +53,9 @@ export const Fmt = {
 
   /** "45 min", ab einer Stunde "1 h 05 min". */
   duration(minutes) {
-    return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${pad2(minutes % 60)} min`;
+    // Geschützte Leerzeichen, damit die Dauer nicht mitten im Wort umbricht.
+    const text = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${pad2(minutes % 60)} min`;
+    return text.replaceAll(' ', '\u00a0');
   },
 
   /** "22.12.2026" → "Dienstag, 22.12.2026" */

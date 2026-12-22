@@ -135,7 +135,7 @@ test('PDF-Probelauf', { skip: !blank || !existsSync(blank) ? 'POLDI_BLANK_PDF ni
 });
 
 test('Fahrtenbuch-Details: Eintrags- und Erledigt-Zeit', () => {
-  const times = (timestamp, addedAt) => Fmt.orderTimes({ timestamp, addedAt });
+  const times = (timestamp, addedAt) => Fmt.orderTimes({ timestamp, addedAt })?.replaceAll('\u00a0', ' ') ?? null;
   assert.equal(times('08:05, 20.10.2026', '07:20, 20.10.2026'), 'Eingetragen 07:20 · Erledigt 08:05 · 45 min');
   assert.equal(times('10:47, 20.10.2026', '09:42, 20.10.2026'), 'Eingetragen 09:42 · Erledigt 10:47 · 1 h 05 min');
   assert.equal(times('00:15, 21.10.2026', '23:40, 20.10.2026'), 'Eingetragen 20.10. 23:40 · Erledigt 21.10. 00:15 · 35 min');
