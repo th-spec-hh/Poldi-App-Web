@@ -527,11 +527,7 @@ export function setKm(id, start, end) {
   }
 }
 
-export function addEndpoint(id, text) {
-  updateShift(id, (s) => s.visited.push({ title: text, timestamp: Fmt.timestamp(), assignedBy: null }));
-}
-
-/** Vorhandenen Endpunkt ersetzen, sonst anhängen (nie zwei Endpunkte hintereinander). */
+/** Vorhandenen Endpunkt ersetzen, sonst anhängen – sonst stünde der alte als Fahrtziel im PDF. */
 export function changeEndPoint(id, endPoint) {
   updateShift(id, (s) => {
     if (AbrechnungRows.endPoint(s) === null) applyEndPoint(s, endPoint);

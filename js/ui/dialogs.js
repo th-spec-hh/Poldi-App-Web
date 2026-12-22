@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import {
-  S, dismiss, present, findShift, updateShift, setKm, addEndpoint, header, setString, showSnackbar,
+  S, dismiss, present, findShift, updateShift, setKm, changeEndPoint, header, setString, showSnackbar,
 } from '../store.js';
 import { Fmt, ShiftPoint, shiftOptions, AbrechnungRows, parseKm } from '../logic.js';
 import { CloseButton, TextField, FilterChip } from './common.js';
@@ -165,7 +165,7 @@ function EndpointDialog({ id, close, onSaved }) {
       setError('Bitte einen Text eingeben');
       return;
     }
-    addEndpoint(id, value);
+    changeEndPoint(id, value);
     close();
     onSaved();
   };
