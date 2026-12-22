@@ -135,7 +135,7 @@ function TaskRow({ task, dragging, onGrip }) {
   ].filter(Boolean);
   let subtitle;
   if (task.isDone) subtitle = `Erledigt ${Fmt.timeOf(task.completedAt)} Uhr`;
-  else subtitle = `${Fmt.timeOf(task.addedAt)} Uhr${task.assignedBy ? ` · Auftrag ${task.assignedBy}` : ''}`;
+  else subtitle = `${Fmt.recorded(task.addedAt)}${task.assignedBy ? ` · Auftrag ${task.assignedBy}` : ''}`;
 
   return html`<div data-task=${task.id} class=${'task row' + (task.isDone ? ' done' : '') + (dragging ? ' dragging' : '')}
       role="button" tabindex="0" aria-label=${`${task.title}, ${subtitle}`} ...${press}

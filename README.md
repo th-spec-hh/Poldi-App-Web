@@ -1,7 +1,7 @@
 # Poldi (Web-App)
 
 Die Poldi-App als Web-App (PWA) für iPhone und Android: Dienste, Einsatzorte und Fahrtenbuch
-mit Abrechnungs-PDF. Stand: Android-App v2.2.4.
+mit Abrechnungs-PDF. Stand: Android-App v2.2.5.
 
 **Adresse:** https://th-spec-hh.github.io/Poldi-App-Web/
 
@@ -25,7 +25,7 @@ Nach dem ersten Öffnen läuft die App auch ohne Internet.
 - **Abrechnungs-PDF:** Beim ersten Mal fragt die App nach dem **leeren Fahrtenbuch-Formular**
   (PDF). Es liegt aus Datenschutzgründen nicht in diesem Repo; jeder wählt es einmal selbst aus.
   Das fertige PDF lässt sich nur in Adobe Acrobat Reader richtig anzeigen.
-- **Automatisches Dienstende:** Ein vergessener Dienst endet 2 Stunden nach Schichtende. Eine
+- **Automatisches Dienstende:** Ein vergessener Dienst endet 3 Stunden nach Schichtende. Eine
   Benachrichtigung gibt es im Browser nicht; Endpunkt und Kilometerstand fragt die App beim
   nächsten Öffnen ab.
 

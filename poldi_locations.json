@@ -25,6 +25,13 @@
     "address": "Lerchenstraße 82, 22767 Hamburg"
   },
   {
+    "title": "PK 16 Domwache",
+    "phone": "040428651610",
+    "address": "Heiligengeistfeld 1, 20359 Hamburg",
+    "latitude": 53.5549924,
+    "longitude": 9.9695684
+  },
+  {
     "title": "PK 17",
     "phone": "040428651710",
     "address": "Sedanstraße 28, 20146 Hamburg"
@@ -142,7 +149,9 @@
   {
     "title": "BP Altona",
     "phone": "04039805480",
-    "address": "Harkorstraße 79, 22765 Hamburg"
+    "address": "Harkorstraße 79, 22765 Hamburg",
+    "latitude": 53.5567656,
+    "longitude": 9.9367717
   },
   {
     "title": "BP Flughafen",
@@ -185,9 +194,32 @@
     "address": "Eißendorfer Pferdeweg 52, 21075 Hamburg"
   },
   {
+    "title": "AK St. Georg",
+    "phone": "0401818850",
+    "address": "Lohmühlenstraße 5, 20099 Hamburg",
+    "latitude": 53.5610343,
+    "longitude": 10.0168345
+  },
+  {
+    "title": "AK Westklinikum",
+    "phone": "04081910",
+    "address": "Suurheid 20, 22559 Hamburg",
+    "latitude": 53.5824078,
+    "longitude": 9.7769907
+  },
+  {
     "title": "Marienkrankenhaus",
     "phone": "04025461051",
-    "address": "Angerstraße 16, 22087 Hamburg"
+    "address": "Angerstraße 16, 22087 Hamburg",
+    "latitude": 53.5598056,
+    "longitude": 10.0336667
+  },
+  {
+    "title": "BG Klinikum",
+    "phone": "04073060",
+    "address": "Bergedorfer Straße 10, 21033 Hamburg",
+    "latitude": 53.5071561,
+    "longitude": 10.1771423
   },
   {
     "title": "Kinder UKE",
@@ -200,8 +232,8 @@
     "title": "AKK",
     "phone": "040889080",
     "address": "Bleickenallee 38, 22763 Hamburg",
-    "latitude": 53.551228,
-    "longitude": 9.913515
+    "latitude": 53.5511796,
+    "longitude": 9.9130382
   },
   {
     "title": "Israelitisches KH",

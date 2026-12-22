@@ -1,5 +1,6 @@
 import { html } from '../../vendor/preact-htm.js';
 import { S, closeTask, toggle, location } from '../store.js';
+import { Fmt } from '../logic.js';
 import { CloseButton } from './common.js';
 import { Icon } from './icons.js';
 
@@ -7,8 +8,6 @@ import { Icon } from './icons.js';
 export function TaskDetailSheet() {
   const task = S.tasks.find((t) => t.id === S.detailTaskID);
   if (!task) return null;
-  const parts = task.addedAt.split(',').map((p) => p.trim());
-  const recorded = parts[1] ? `Erfasst ${parts[0]} Uhr, ${parts[1]}` : `Erfasst ${parts[0]} Uhr`;
   const toggleBtn = (title, active, color, text, key) => html`<button class="toggle pressable" aria-pressed=${active}
       style=${active ? { background: color, borderColor: 'transparent', color: text } : null}
       onClick=${() => toggle(task.id, key)}>
@@ -19,7 +18,7 @@ export function TaskDetailSheet() {
       <div class="sheet-head">
         <div style=${{ flex: 1, minWidth: 0 }}>
           <h2>${task.title}</h2>
-          <div class="secondary" style=${{ fontSize: '17px', marginTop: '6px' }}>${recorded}</div>
+          <div class="secondary" style=${{ fontSize: '17px', marginTop: '6px' }}>${Fmt.recorded(task.addedAt)}</div>
         </div>
         <${CloseButton} onClick=${closeTask} />
       </div>

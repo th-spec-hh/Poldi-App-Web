@@ -83,7 +83,7 @@ function Tiles({ titles, group, tapped, onTap }) {
   return html`<div class="tiles" style=${{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
     ${titles.map((title) => html`<button class=${'tile pressable' + (group === 'KLINIKEN' ? ' short' : '') + (tapped === title ? ' tapped' : '')}
         style=${{ fontSize: tileFontSize(group) + 'px' }} aria-label=${title} onClick=${() => onTap(title)}>
-      ${tileLabel(title)}
+      <${TileText} title=${title} group=${group} />
     </button>`)}
   </div>`;
 }
@@ -113,6 +113,14 @@ function tileFontSize(group) {
   if (group === 'PK' || group === 'WSPK') return 30;
   if (group === 'BP') return 22;
   return 19;
+}
+
+/** PK mit Zusatz („PK 16 Domwache“): Nummer groß, Zusatz ganz klein darunter (40 %). */
+function TileText({ title, group }) {
+  const label = tileLabel(title);
+  const space = group === 'PK' ? label.indexOf(' ') : -1;
+  if (space < 0) return label;
+  return html`<span>${label.slice(0, space)}<small class="tile-suffix">${label.slice(space + 1)}</small></span>`;
 }
 
 /** Text auf der Kachel: Die Gruppe steht schon im Filter, also z. B. nur „31“ statt „PK 31“. */

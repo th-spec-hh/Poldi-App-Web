@@ -16,6 +16,12 @@ export const Fmt = {
     return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
   },
 
+  /** „Erfasst 14:05 Uhr, 13.12.2026“; Altdaten ohne Datum zeigen nur die Uhrzeit. */
+  recorded(timestamp) {
+    const [time, date] = String(timestamp ?? '').split(',').map((p) => p.trim());
+    return date ? `Erfasst ${time} Uhr, ${date}` : `Erfasst ${time} Uhr`;
+  },
+
   /** Aus "HH:mm, dd.MM.yyyy" nur die Uhrzeit. */
   timeOf(timestamp) {
     return (timestamp || '').split(',')[0].trim();
@@ -186,6 +192,7 @@ export const LocationGroups = [
 /** Kliniken, bei denen nach dem auftraggebenden Kommissariat gefragt wird. */
 export const clinics = new Set([
   'UKE', 'AK Altona', 'AK Wandsbek', 'AK Nord', 'AK Barmbek', 'AK Harburg',
+  'AK St. Georg', 'AK Westklinikum', 'BG Klinikum',
   'Marienkrankenhaus', 'Kinder UKE', 'AKK', 'Israelitisches KH', 'Agaplesion KH',
   'BWK', 'Albertinen KH', 'Schön Klinik Eilbek',
 ]);
@@ -202,14 +209,14 @@ export const isPoliceLocation = (t) => t.startsWith('PK ') || t.startsWith('WSPK
 
 // ---------- Automatisches Dienstende ----------
 
-/** Dienst 2 h nach dem regulären Schichtende automatisch schließen (ms seit 1970). */
+/** Dienst 3 h nach dem regulären Schichtende automatisch schließen (ms seit 1970). */
 export function autoEndTime(label, now = new Date()) {
   const endHours = { '0-4': 4, '4-7': 7, '7-13': 13, '13-18': 18, '18-0': 0 };
-  if (!(label in endHours)) return now.getTime() + 2 * 3600 * 1000;
+  if (!(label in endHours)) return now.getTime() + 3 * 3600 * 1000;
   const end = new Date(now);
   end.setHours(endHours[label], 0, 0, 0);
   if (end <= now) end.setDate(end.getDate() + 1);
-  return end.getTime() + 2 * 3600 * 1000;
+  return end.getTime() + 3 * 3600 * 1000;
 }
 
 /** Datum des Dienstes: Nachtdienst 0-4, um 23 Uhr gestartet, gehört zum Folgetag. */
@@ -388,6 +395,10 @@ const abbreviations = {
   'AK Nord': 'AK N.',
   'AK Barmbek': 'AK B.',
   'AK Harburg': 'AK H.',
+  'AK St. Georg': 'AK StG',
+  'AK Westklinikum': 'AK West',
+  'BG Klinikum': 'BG',
+  'PK 16 Domwache': '16 Dom',
   Marienkrankenhaus: 'Mar. KH',
   'Schön Klinik Eilbek': 'Eilb. KH',
   'Israelitisches KH': 'Isr. KH',

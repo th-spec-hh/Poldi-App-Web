@@ -78,12 +78,18 @@ test('Kürzel', () => {
   assert.equal(AbrechnungRows.abbreviate('WSPK 2'), 'WSPK 2');
   assert.equal(AbrechnungRows.abbreviate('AK Wandsbek'), 'AK W.');
   assert.equal(AbrechnungRows.abbreviate('BP Harburg'), 'BP Har');
+  assert.equal(AbrechnungRows.abbreviate('AK St. Georg'), 'AK StG');
+  assert.equal(AbrechnungRows.abbreviate('AK Westklinikum'), 'AK West');
+  assert.equal(AbrechnungRows.abbreviate('BG Klinikum'), 'BG');
+  assert.equal(AbrechnungRows.abbreviate('PK 16 Domwache'), '16 Dom');
   assert.equal(AbrechnungRows.abbreviate('Kinder UKE'), 'KiUKE');
   assert.equal(AbrechnungRows.abbreviate('Schön Klinik Eilbek'), 'Eilb. KH');
   assert.equal(AbrechnungRows.abbreviate('Freitext'), 'Freitext');
 });
 
 test('Formatierung', () => {
+  assert.equal(Fmt.recorded('14:05, 13.12.2026'), 'Erfasst 14:05 Uhr, 13.12.2026');
+  assert.equal(Fmt.recorded('14:05'), 'Erfasst 14:05 Uhr');
   assert.equal(Fmt.km(123456), '123 456');
   assert.equal(Fmt.km('1500'), '1 500');
   assert.equal(Fmt.km(999), '999');
@@ -102,12 +108,12 @@ test('Altdaten von Android lesen', () => {
   assert.equal(shifts[0].visited[0].assignedBy, null);
 });
 
-test('automatisches Dienstende 2 h nach Schichtende', () => {
+test('automatisches Dienstende 3 h nach Schichtende', () => {
   const now = new Date(2026, 9, 13, 8, 0);
-  assert.equal(new Date(autoEndTime('7-13', now)).getHours(), 15);
+  assert.equal(new Date(autoEndTime('7-13', now)).getHours(), 16);
   const night = new Date(autoEndTime('18-0', new Date(2026, 9, 13, 18, 30)));
   assert.equal(night.getDate(), 14);
-  assert.equal(night.getHours(), 2);
+  assert.equal(night.getHours(), 3);
   assert.equal(shiftDate('0-4', new Date(2026, 9, 13, 23, 10)), '14.10.2026');
   assert.equal(shiftDate('7-13', new Date(2026, 9, 13, 23, 10)), '13.10.2026');
 });

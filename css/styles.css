@@ -232,6 +232,7 @@ svg.icon { display: block; flex: none; }
   display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px;
   font-weight: 700; line-height: 1.1; white-space: pre-line; overflow: hidden;
 }
+.tile-suffix { display: block; font-size: 0.4em; }
 .tile.short { height: 68px; }
 .tile.tapped { background: var(--primary); color: var(--on-primary); }
 .group-title { padding: 16px 24px 8px; }
