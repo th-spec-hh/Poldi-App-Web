@@ -119,7 +119,7 @@ function DialogContent({ item, close }) {
       <//>`;
     case 'teamCodeShow':
       return html`<${DialogCard} title="Team-Code" onClose=${close} buttons=${[
-        ['Ändern', () => { dismiss(item); item.onChange(); }], ['Teilen', () => shareCode(item.code)]]}>
+        ['Teilen', () => shareCode(item.code)]]}>
         <div class="stack">
           <div class="team-code">${item.code}</div>
           <p>Diesen Code geben alle Fahrer einmal in ihrer App ein. Nur so lassen sich Aufträge übergeben und übernehmen.</p>
@@ -354,20 +354,35 @@ function HandoverDriverDialog({ item, close }) {
 }
 
 function TeamCodeDialog({ item, close }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(item.initial);
   const [error, setError] = useState(null);
-  const save = () => {
-    const code = TeamCode.parse(text);
-    if (!code) {
-      setError('Der Code stimmt nicht. Bitte noch einmal prüfen.');
-      return;
+  const [busy, setBusy] = useState(false);
+  const ask = async (work, rejected, done) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (await work()) {
+        close();
+        done();
+        return;
+      }
+      setError(rejected);
+    } catch {
+      setError('Keine Verbindung. Zum Einrichten brauchst du einmal Internet.');
     }
-    close();
-    item.onSave(code);
+    setBusy(false);
   };
-  return html`<${DialogCard} title="Team-Code" onClose=${close} buttons=${[['Neuen erstellen', () => { close(); item.onCreate(); }], ['Speichern', save]]}>
+  const save = () => {
+    if (busy) return;
+    const code = TeamCode.parse(text);
+    if (code) ask(() => item.save(code), 'Dieser Code gehört nicht zu eurem Team.', item.onSaved);
+    else setError('Der Code stimmt nicht. Bitte noch einmal prüfen.');
+  };
+  const create = () => ask(item.create,
+    'Euer Team hat schon einen Code. Frag einen Kollegen danach, er steht im Menü unter „Team-Code“.', item.onCreated);
+  return html`<${DialogCard} title="Team-Code" onClose=${close} buttons=${[['Code erstellen', create, busy], [busy ? 'Wird geprüft …' : 'Speichern', save, busy]]}>
     <div class="stack">
-      <p>Alle Fahrer nutzen denselben Code. Eine Person erstellt ihn, alle anderen geben ihn hier einmal ein.</p>
+      <p>Euer Team hat genau einen Code. Gib ihn hier einmal ein, danach lässt er sich nicht mehr ändern. „Code erstellen“ geht nur beim allerersten Mal.</p>
       <${TextField} label="Team-Code" value=${text} placeholder="ABCD-EFGH-JKMN" numeric=${false} maxLength=${20} capitalize="characters"
         error=${error} onInput=${(v) => { setText(v); setError(null); }} onEnter=${save} />
     </div>

@@ -3,7 +3,7 @@
 import {
   S, activeShift, addTasks, removeTasks, getString, setString, present, dismissType, showSnackbar, notify, hooks,
 } from './store.js';
-import { HandoverSync, TeamCode, isFullName } from './handover.js';
+import { HandoverSync, TeamCode, UnknownTeamError, isFullName } from './handover.js';
 
 const sync = new HandoverSync({
   get: (key) => getString(key) || null,
@@ -109,12 +109,14 @@ function take(accepted) {
 // ---------- Abgleich ----------
 
 export async function refresh({ ask = false, onOffline = null } = {}) {
-  if (!sync.isReady) return;
+  if (!sync.canSync) return;
   let update;
   try {
     update = await sync.sync();
-  } catch {
-    if (onOffline) showSnackbar(onOffline);
+  } catch (error) {
+    if (error instanceof UnknownTeamError) {
+      if (ask) showSnackbar('Dieser Team-Code gilt nicht. Bitte im Menü unter „Team-Code“ prüfen.');
+    } else if (onOffline) showSnackbar(onOffline);
     return;
   }
   apply(update, ask);
@@ -173,14 +175,14 @@ function showSetup(onDone) {
   present({
     type: 'personalData', title: 'Deine Daten', cancelLabel: 'Später', fullNameRequired: true,
     hint: 'Einmalig für Abrechnung und Dienstübergabe. Mit deinem Namen erscheinst du in der Fahrerliste des Teams. Alle anderen Angaben bleiben auf diesem Gerät.',
-    onSaved: () => (sync.code ? onDone() : enterTeamCode(onDone)),
+    onSaved: () => (sync.code && !sync.isCodeRejected ? onDone() : enterTeamCode(onDone)),
   });
 }
 
 export function showTeamCode(onDone = () => {}) {
   const { code } = sync;
-  if (code) {
-    present({ type: 'teamCodeShow', code: TeamCode.format(code), onChange: changeTeamCode, onClosed: onDone });
+  if (code && !sync.isCodeRejected) {
+    present({ type: 'teamCodeShow', code: TeamCode.format(code), onClosed: onDone });
   } else if (sync.hasDriverName) {
     enterTeamCode(onDone);
   } else {
@@ -188,32 +190,26 @@ export function showTeamCode(onDone = () => {}) {
   }
 }
 
-function changeTeamCode() {
-  // Wartende Aufträge liegen im Briefkasten des bisherigen Codes.
-  if (sync.outgoing().some((i) => i.state !== 'TAKEN')) {
-    showSnackbar('Hole zuerst die übergebenen Aufträge zurück oder warte, bis sie übernommen sind.');
-  } else {
-    enterTeamCode(() => {});
-  }
-}
-
+/** Beides geht nur mit Internet: Der Briefkasten kennt genau einen Code je Team. */
 function enterTeamCode(onDone) {
   present({
     type: 'teamCodeEnter',
-    onSave: (code) => {
-      saveTeamCode(code);
+    initial: sync.code ? TeamCode.format(sync.code) : '',
+    save: (code) => sync.join(code),
+    create: () => sync.createTeam(),
+    onSaved: () => {
+      onTeamCodeSaved();
       showSnackbar('Team-Code gespeichert');
       onDone();
     },
-    onCreate: () => {
-      saveTeamCode(TeamCode.create());
+    onCreated: () => {
+      onTeamCodeSaved();
       showTeamCode(onDone);
     },
   });
 }
 
-function saveTeamCode(code) {
-  sync.setCode(code);
+function onTeamCodeSaved() {
   offers = [];
   // Code erst im laufenden Dienst eingegeben: die Frage vom Dienststart nachholen.
   refresh({ ask: true });

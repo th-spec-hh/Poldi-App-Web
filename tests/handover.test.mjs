@@ -1,7 +1,7 @@
 // Dienstübergabe (entspricht HandoverTest.kt der Android-App).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TeamCode, HandoverKeys, HandoverSync, HANDOVER_TTL_MS, normalizeDriverName, isFullName } from '../js/handover.js';
+import { TeamCode, HandoverKeys, HandoverSync, UnknownTeamError, HANDOVER_TTL_MS, normalizeDriverName, isFullName } from '../js/handover.js';
 
 // Dieselben Vergleichswerte wie in HandoverTest.kt: Beide Apps müssen gleich rechnen.
 const KEYS = '339ca6c8e7212ea8672f7cc8e3528e3841c71b45a23847d2d56bd169eba9798867e37e8ddc38de2db0a5e02356178e3d';
@@ -9,9 +9,14 @@ const MAX_ID = 'c34353dc95c9a47b91d44a8218a03195';
 
 /** Briefkasten im Speicher, gleiches Verhalten wie der echte. */
 function fakeBox() {
-  const box = { items: [], drivers: new Map(), offline: false, loseAnswer: false };
-  const answer = ({ op, me, user, name, items = [], ids = [] }) => {
+  const box = { team: null, items: [], drivers: new Map(), offline: false, loseAnswer: false };
+  const answer = ({ op, box: number, me, user, name, items = [], ids = [] }) => {
     const find = (id) => box.items.find((i) => i.id === id);
+    if (op === 'join') {
+      box.team ??= number;
+      return { ok: box.team === number };
+    }
+    if (box.team !== number) throw new UnknownTeamError();
     switch (op) {
       case 'put':
         items.filter((i) => !find(i.id)).forEach((i) => box.items.push({ ...i, sender: me, state: 'open' }));
@@ -58,19 +63,22 @@ async function setup() {
   const code = TeamCode.create();
   const box = fakeBox();
   const clock = { now: 1_000_000 };
-  const device = (name, store = new Map()) => {
-    const sync = new HandoverSync({
+  const newDevice = (name, store = new Map()) => {
+    return new HandoverSync({
       get: (k) => store.get(k) ?? null,
       set: (k, v) => (v === null ? store.delete(k) : store.set(k, v)),
       driverName: typeof name === 'function' ? name : () => name,
       send: box.send,
       now: () => clock.now,
     });
-    if (!sync.code) sync.setCode(code);
+  };
+  const device = async (name) => {
+    const sync = newDevice(name);
+    assert.ok(await sync.join(code));
     return sync;
   };
   const max = { id: await (await HandoverKeys.derive(code)).driverId('Max Mustermann'), name: 'Max Mustermann' };
-  return { code, box, clock, device, max };
+  return { code, box, clock, device, newDevice, max };
 }
 
 test('Team-Code erkennt Tippfehler und Zeichendreher', () => {
@@ -109,7 +117,7 @@ test('Verschlüsselung nur mit richtigem Schlüssel und richtiger Id', async () 
 
 test('Übergabe: nur der Empfänger bekommt die Aufträge', async () => {
   const { box, device, max } = await setup();
-  const [a, b, c] = [device('Tobias Test'), device('Max Mustermann'), device('Theresa Beispiel')];
+  const [a, b, c] = [await device('Tobias Test'), await device('Max Mustermann'), await device('Theresa Beispiel')];
   a.handOver([pk15, uke], max);
   await a.sync();
   assert.ok(box.items.every((i) => !i.data.includes('PK')));
@@ -129,7 +137,7 @@ test('Übergabe: nur der Empfänger bekommt die Aufträge', async () => {
 
 test('Verlorene Antworten: nichts doppelt, nichts verloren', async () => {
   const { box, device, max } = await setup();
-  const [a, b] = [device('Tobias Test'), device('Max Mustermann')];
+  const [a, b] = [await device('Tobias Test'), await device('Max Mustermann')];
   a.handOver([pk15], max);
   box.offline = true;
   await assert.rejects(a.flush());
@@ -150,7 +158,7 @@ test('Verlorene Antworten: nichts doppelt, nichts verloren', async () => {
 
 test('Zurückholen vor dem Senden offline, danach über den Briefkasten', async () => {
   const { box, device, max } = await setup();
-  const a = device('Tobias Test');
+  const a = await device('Tobias Test');
   a.handOver([pk15, uke], max);
   box.offline = true;
   const [first] = a.outgoing();
@@ -164,12 +172,12 @@ test('Zurückholen vor dem Senden offline, danach über den Briefkasten', async 
   await assert.rejects(a.back(second.id));
   box.offline = false;
   assert.ok(await a.back(second.id));
-  assert.deepEqual((await device('Max Mustermann').sync()).offers, []);
+  assert.deepEqual((await (await device('Max Mustermann')).sync()).offers, []);
 });
 
 test('Zwei Geräte desselben Fahrers: nur eines bekommt den Auftrag', async () => {
   const { device, max } = await setup();
-  const [a, b, c] = [device('Tobias Test'), device('Max Mustermann'), device('Max Mustermann')];
+  const [a, b, c] = [await device('Tobias Test'), await device('Max Mustermann'), await device('Max Mustermann')];
   a.handOver([pk15], max);
   await a.flush();
   b.claim((await b.sync()).offers);
@@ -180,7 +188,7 @@ test('Zwei Geräte desselben Fahrers: nur eines bekommt den Auftrag', async () =
 
 test('Abgelaufene Aufträge werden gemeldet und nicht mehr gesendet', async () => {
   const { box, clock, device, max } = await setup();
-  const a = device('Tobias Test');
+  const a = await device('Tobias Test');
   a.handOver([pk15], max);
   await a.flush();
   a.handOver([uke], max);
@@ -193,7 +201,7 @@ test('Abgelaufene Aufträge werden gemeldet und nicht mehr gesendet', async () =
 test('Fahrerliste füllt sich selbst und folgt Namensänderungen', async () => {
   const { box, device } = await setup();
   let name = 'Tobias Test';
-  const [a, b] = [device(() => name), device('Max Mustermann')];
+  const [a, b] = [await device(() => name), await device('Max Mustermann')];
   await a.sync();
   await b.sync();
   await a.sync();
@@ -206,4 +214,39 @@ test('Fahrerliste füllt sich selbst und folgt Namensänderungen', async () => {
   name = 'Tobias';
   assert.equal(a.isReady, false);
   await assert.rejects(a.sync());
+});
+
+test('Nur der erste Team-Code gilt und wird nicht ersetzt', async () => {
+  const { code, device, newDevice } = await setup();
+  await device('Tobias Test');
+  const b = newDevice('Max Mustermann');
+  assert.equal(await b.createTeam(), false);
+  assert.equal(await b.join(TeamCode.create()), false);
+  assert.equal(b.code, null);
+  assert.ok(await b.join(code));
+  assert.equal(b.code, code);
+});
+
+test('Verlorene Antwort beim Erstellen sperrt niemanden aus', async () => {
+  const { box, newDevice } = await setup();
+  const store = new Map();
+  box.loseAnswer = true;
+  await assert.rejects(newDevice('Tobias Test', store).createTeam());
+  assert.equal(newDevice('Tobias Test', store).code, null);
+  box.loseAnswer = false;
+  const a = newDevice('Tobias Test', store);
+  assert.ok(await a.createTeam());
+  assert.equal((await HandoverKeys.derive(a.code)).box, box.team);
+});
+
+test('Ersetzter Team-Code: neue Eingabe möglich', async () => {
+  const { box, device } = await setup();
+  const a = await device('Tobias Test');
+  const code = TeamCode.create();
+  box.team = (await HandoverKeys.derive(code)).box;
+  await assert.rejects(a.sync(), UnknownTeamError);
+  assert.ok(a.isCodeRejected && !a.isReady);
+  assert.ok(await a.join(code));
+  assert.ok(a.isReady);
+  await a.sync();
 });

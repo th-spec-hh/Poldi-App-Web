@@ -23,7 +23,7 @@ Nach dem ersten Öffnen läuft die App auch ohne Internet.
   verschlüsselt über einen kleinen Zwischenspeicher bei Cloudflare und werden dort nach der
   Übernahme gelöscht, spätestens nach 24 Stunden. Auch der eigene Name steht dort verschlüsselt in
   der Fahrerliste (60 Tage). Lesen können das nur Geräte mit demselben **Team-Code** (Menü).
-  Ohne Team-Code wird nichts gesendet. Der Code ist nicht Teil der Datensicherung.
+  Ohne Team-Code wird nichts gesendet. Je Team gibt es nur einen Code, einmal eingegeben bleibt er fest. Der Code ist nicht Teil der Datensicherung.
 - **Daten sichern:** Im Menü „Daten sichern“ erzeugt eine Datei, die man z. B. in „Dateien“ oder
   per Mail ablegt. „Daten wiederherstellen“ lädt sie wieder (z. B. auf einem neuen Handy).
   Wer in den Safari-Einstellungen die Website-Daten löscht, löscht auch die Poldi-Daten.

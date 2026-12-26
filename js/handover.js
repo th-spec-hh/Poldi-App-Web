@@ -132,12 +132,16 @@ const MAX_ITEMS = 30;
 
 const chunks = (list) => Array.from({ length: Math.ceil(list.length / MAX_ITEMS) }, (_, i) => list.slice(i * MAX_ITEMS, (i + 1) * MAX_ITEMS));
 
+/** Der Briefkasten gehört zu einem anderen Team-Code. */
+export class UnknownTeamError extends Error {}
+
 /** Anfrage an den Briefkasten. Ohne eigenen Content-Type spart sich der Browser die CORS-Vorabfrage. */
 export async function postToMailbox(body, url = HANDOVER_URL) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 10000);
   try {
     const response = await fetch(url, { method: 'POST', body: JSON.stringify(body), signal: abort.signal, credentials: 'omit' });
+    if (response.status === 403 && (await response.text()).includes('"team"')) throw new UnknownTeamError('Unbekannter Team-Code');
     if (!response.ok) throw new Error(`Briefkasten: ${response.status}`);
     return await response.json();
   } finally {
@@ -162,11 +166,34 @@ export class HandoverSync {
 
   get hasDriverName() { return isFullName(this.driverName()); }
 
-  get isReady() { return this.code !== null && this.hasDriverName; }
+  get canSync() { return this.code !== null && this.hasDriverName; }
 
-  setCode(code) {
-    for (const key of ['handover_keys', 'handover_drivers', 'handover_registered']) this.set(key, null);
+  get isReady() { return this.canSync && !this.isCodeRejected; }
+
+  /** Der Briefkasten kennt den gespeicherten Code nicht (mehr); nur dann ist eine neue Eingabe möglich. */
+  get isCodeRejected() { return Boolean(this.get('handover_code_rejected')); }
+
+  /** Eingegebenen Code prüfen und dauerhaft speichern. false = das Team hat einen anderen. */
+  async join(code) {
+    const keys = await HandoverKeys.derive(code);
+    if (!(await this.requestWith(keys, 'join')).ok) return false;
+    for (const key of ['handover_pending_code', 'handover_code_rejected', 'handover_drivers', 'handover_registered']) this.set(key, null);
+    this.set('handover_keys', keys.text);
     this.set('handover_code', code);
+    return true;
+  }
+
+  /**
+   * Ersten Team-Code anlegen. false = das Team hat schon einen.
+   * Der Code wird vor dem Senden gemerkt: Geht nur die Antwort verloren, gilt beim nächsten
+   * Versuch derselbe Code, sonst wäre das Team mit einem unbekannten Code gesperrt.
+   */
+  async createTeam() {
+    const code = this.get('handover_pending_code') || TeamCode.create();
+    this.set('handover_pending_code', code);
+    const created = await this.join(code);
+    if (!created) this.set('handover_pending_code', null);
+    return created;
   }
 
   /** Andere Fahrer des Teams, Stand des letzten Abgleichs. */
@@ -305,8 +332,19 @@ export class HandoverSync {
   }
 
   async request(op, fields) {
-    const answer = await this.send({ op, box: (await this.keys()).box, me: this.deviceId(), ...fields });
-    const expected = { put: 'ok', leave: 'ok', list: 'offers' }[op] || 'ids';
+    try {
+      const answer = await this.requestWith(await this.keys(), op, fields);
+      if (this.isCodeRejected) this.set('handover_code_rejected', null);
+      return answer;
+    } catch (error) {
+      if (error instanceof UnknownTeamError) this.set('handover_code_rejected', '1');
+      throw error;
+    }
+  }
+
+  async requestWith(keys, op, fields) {
+    const answer = await this.send({ op, box: keys.box, me: this.deviceId(), ...fields });
+    const expected = { put: 'ok', leave: 'ok', join: 'ok', list: 'offers' }[op] || 'ids';
     if (!answer || !(expected in answer)) throw new Error('Unerwartete Antwort');
     return answer;
   }
