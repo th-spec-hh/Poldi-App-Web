@@ -11,6 +11,7 @@ import { MainView } from './ui/main.js';
 import { FahrtenbuchView } from './ui/fahrtenbuch.js';
 import { ShiftDetailPage } from './ui/shiftdetail.js';
 import { AbrechnungView } from './ui/abrechnung.js';
+import { GuideHost, HelpView, showPendingGuide } from './ui/guide.js';
 import { DialogHost } from './ui/dialogs.js';
 import { TaskDetailSheet } from './ui/detail.js';
 import { LocationPicker } from './ui/picker.js';
@@ -38,7 +39,7 @@ function App() {
   // Dienstübergabe: beim Öffnen, beim Zurückkehren, sobald wieder Internet da ist und jede Minute.
   useEffect(() => {
     // Auf dem iPhone hat die installierte App einen eigenen Speicher, vorher lohnt die Abfrage nicht.
-    if (!isInstallPending()) askOnFirstStart();
+    if (!isInstallPending()) showPendingGuide(askOnFirstStart);
     onOpened();
     const onVisible = () => { if (document.visibilityState === 'visible') onOpened(); };
     document.addEventListener('visibilitychange', onVisible);
@@ -54,6 +55,7 @@ function App() {
   let screen;
   if (S.screen === 'fahrtenbuch') screen = html`<${FahrtenbuchView} />`;
   else if (S.screen === 'abrechnung') screen = html`<${AbrechnungView} />`;
+  else if (S.screen === 'hilfe') screen = html`<${HelpView} />`;
   else screen = html`<${MainView} />`;
 
   const snackBottom = S.screen === 'fahrtenbuch' ? 16 : 120;
@@ -69,7 +71,8 @@ function App() {
     <${Drawer} />
     <${TaskDetailSheet} />
     <${LocationPicker} />
-    <${DialogHost} />`;
+    <${DialogHost} />
+    <${GuideHost} />`;
 }
 
 /** Seitenmenü (drawer_panel.xml): App-Kachel, Dienststatus, Einträge, Version. */
@@ -97,12 +100,13 @@ function Drawer() {
       <div class="drawer-items">
         ${item('car', 'Aktiver Dienst', 'main')}
         ${item('book', 'Fahrtenbuch', 'fahrtenbuch')}
-        ${item('doc', 'Abrechnung (PDF)', 'abrechnung')}
+        ${item('doc', 'Abrechnung', 'abrechnung')}
       </div>
       <div class="drawer-items" style=${{ marginTop: '18px' }}>
         <button class="drawer-item minor pressable" onClick=${() => { setDrawer(false); showTeamCode(); }}><${Icon} name="key" size=${24} /><span>Team-Code</span></button>
         <button class="drawer-item minor pressable" onClick=${backup}><${Icon} name="download" size=${24} /><span>Daten sichern</span></button>
         <button class="drawer-item minor pressable" onClick=${restore}><${Icon} name="upload" size=${24} /><span>Daten wiederherstellen</span></button>
+        <button class=${'drawer-item minor pressable' + (S.screen === 'hilfe' ? ' selected' : '')} onClick=${() => setScreen('hilfe')}><${Icon} name="help" size=${24} /><span>Hilfe</span></button>
       </div>
       <div class="drawer-foot secondary">Version ${APP_VERSION} (Web)</div>
     </nav>`;

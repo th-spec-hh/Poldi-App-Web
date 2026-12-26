@@ -33,7 +33,7 @@ export const S = {
   tasks: [],
   shifts: [],
   locations: [],
-  screen: 'main', // main | fahrtenbuch | abrechnung
+  screen: 'main', // main | fahrtenbuch | abrechnung | hilfe
   drawerOpen: false,
   dialogs: [],
   snackbar: null,

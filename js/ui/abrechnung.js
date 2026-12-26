@@ -10,7 +10,7 @@ import { TopBar, PoldiButton, FilterChip } from './common.js';
 let blankCache; // undefined = noch nicht geladen, null = keins gespeichert
 
 /**
- * Menüpunkt „Abrechnung (PDF)“: überträgt die Dienste eines Monats in das Fahrtenbuch-Formular
+ * Menüpunkt „Abrechnung“: überträgt die Dienste eines Monats in das Fahrtenbuch-Formular
  * (AbrechnungActivity.kt). Regeln: siehe AbrechnungRows. Das leere Formular wählt jeder einmal
  * selbst aus; es liegt nur auf dem eigenen Gerät.
  */
@@ -67,7 +67,7 @@ export function AbrechnungView() {
     if (!form) {
       present({
         type: 'message', title: 'Leeres Formular fehlt',
-        text: 'Wähle einmal das neue leere Fahrtenbuch-Formular (PDF) aus. Das alte Adobe-Formular passt nicht mehr. Es bleibt nur auf diesem Gerät gespeichert.',
+        text: 'Wähle einmal das neue leere Fahrtenbuch-Formular (PDF) aus. Speichere es vorher auf dem Handy, z. B. in „Dateien“. Das alte Adobe-Formular passt nicht mehr. Es bleibt nur auf diesem Gerät gespeichert.',
         buttons: [['Formular wählen', async () => { form = await chooseForm(); if (form) create(m); }]],
       });
       return;
