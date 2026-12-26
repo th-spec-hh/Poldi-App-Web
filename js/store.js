@@ -6,7 +6,7 @@ import {
   clinics, isPoliceLocation, autoEndTime, shiftDate, parseKm, applyReasons, isVisitOf,
 } from './logic.js';
 
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 
 const ls = {
   get(key) {
@@ -41,6 +41,9 @@ export const S = {
   shiftDetailID: null, // Detailseite über dem Fahrtenbuch
   picker: null, // { id, title, titles, onSelected }
 };
+
+/** Meldungen an andere Module, ohne dass der Store sie kennen muss. */
+export const hooks = { onShiftRestored: null, onShiftStarted: null, onShiftEnded: null, onPersonalDataSaved: null };
 
 let autoEndDialogShown = false;
 let snackbarTimer = null;
@@ -121,6 +124,13 @@ export function dismiss(dialog) {
   changed();
 }
 
+/** Offene Dialoge einer Art schließen, z. B. wenn ihr Anlass weggefallen ist. */
+export function dismissType(type) {
+  if (!S.dialogs.some((d) => d.type === type)) return;
+  S.dialogs = S.dialogs.filter((d) => d.type !== type);
+  changed();
+}
+
 export function showSnackbar(message, actionLabel = null, action = null) {
   const item = { id: uuid(), message, actionLabel, action };
   S.snackbar = item;
@@ -191,6 +201,7 @@ function startNewShift(label, startPoint, kmStart) {
   S.shifts = [...S.shifts, shift];
   saveShifts();
   changed();
+  hooks.onShiftStarted?.();
 }
 
 // ---------- Dienst beenden ----------
@@ -233,6 +244,7 @@ function finishShift(id, km, endPoint) {
   saveShifts();
   S.tasks = [];
   saveTasks();
+  hooks.onShiftEnded?.();
   showSnackbar('Dienst beendet');
 }
 
@@ -264,6 +276,7 @@ export function checkAutoEnd() {
 // Einsatzliste leeren, nach dem Endpunkt und dann nach dem End-Kilometerstand fragen.
 function handleAutoEndedShift() {
   if (activeShift()) return;
+  hooks.onShiftEnded?.();
 
   // Einsatzorte gibt es nur während eines aktiven Dienstes.
   if (S.tasks.length) {
@@ -372,6 +385,21 @@ function addTask(title, assignedBy) {
   const tasks = [...S.tasks];
   tasks.splice(firstDoneIndex(), 0, task);
   S.tasks = tasks;
+  saveTasks();
+  changed();
+}
+
+/** Übernommene oder zurückgeholte Aufträge ans Ende der offenen setzen (Dienstübergabe). */
+export function addTasks(orders) {
+  const tasks = [...S.tasks];
+  tasks.splice(firstDoneIndex(), 0, ...orders.map(normalizeTask));
+  S.tasks = tasks;
+  saveTasks();
+  changed();
+}
+
+export function removeTasks(ids) {
+  S.tasks = S.tasks.filter((t) => !ids.includes(t.id));
   saveTasks();
   changed();
 }
@@ -519,8 +547,10 @@ export function setKm(id, start, end) {
       shift.autoEndAt = null;
     }
   });
+  if (activeShift()) return;
+  hooks.onShiftEnded?.();
   // Einsatzorte gibt es nur während eines aktiven Dienstes.
-  if (!activeShift() && S.tasks.length) {
+  if (S.tasks.length) {
     S.tasks = [];
     saveTasks();
     changed();
@@ -595,8 +625,6 @@ function confirmDeleteShift(id) {
     onConfirm: () => deleteShift(id),
   });
 }
-
-export const hooks = { onShiftRestored: null };
 
 function deleteShift(id) {
   const index = S.shifts.findIndex((s) => s.id === id);

@@ -1,14 +1,16 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import {
-  S, dismiss, present, findShift, updateShift, setKm, changeEndPoint, header, setString, showSnackbar, kmRates,
+  S, dismiss, present, findShift, updateShift, setKm, changeEndPoint, header, setString, showSnackbar, kmRates, hooks,
 } from '../store.js';
 import { Fmt, ShiftPoint, shiftOptions, AbrechnungRows, KmRate, parseKm } from '../logic.js';
+import { TeamCode, isFullName } from '../handover.js';
 import { CloseButton, TextField, FilterChip } from './common.js';
 import { Icon } from './icons.js';
 
 /** Wie setCancelable() auf Android: Tipp neben den Dialog schließt ihn. */
 const cancelable = new Set(['confirm', 'kmEdit', 'startKmEdit', 'startPointEdit', 'endpointEdit', 'menu',
-  'completeShift', 'personalData', 'kmRate', 'message']);
+  'completeShift', 'personalData', 'kmRate', 'message',
+  'handoverSelect', 'handoverDriver', 'teamCodeShow', 'teamCodeEnter']);
 
 /** Zeigt den obersten Dialog über allen Screens (Android: MaterialAlertDialog). */
 export function DialogHost() {
@@ -30,6 +32,7 @@ export function DialogHost() {
 function close(item) {
   if (item.type === 'km' && item.onDismiss) item.onDismiss();
   dismiss(item);
+  if (item.type === 'teamCodeShow') item.onClosed();
 }
 
 /** Rahmen eines Dialogs: Titel (26 px bold) mit optionalem ✕, Inhalt, Textbuttons. */
@@ -41,7 +44,7 @@ function DialogCard({ title, onClose, buttons = [], flush = false, children }) {
     </div>
     <div class=${'dialog-body' + (flush ? ' flush' : '')}>${children}</div>
     ${buttons.length
-    ? html`<div class="dialog-buttons">${buttons.map(([label, fn]) => html`<button class="pressable" onClick=${fn}>${label}</button>`)}</div>`
+    ? html`<div class="dialog-buttons">${buttons.map(([label, fn, disabled]) => html`<button class="pressable" disabled=${!!disabled} onClick=${fn}>${label}</button>`)}</div>`
     : html`<div class=${'dialog-end' + (flush ? ' flush' : '')}></div>`}
   </div>`;
 }
@@ -102,9 +105,28 @@ function DialogContent({ item, close }) {
     case 'completeShift':
       return html`<${CompleteShiftDialog} id=${item.shiftID} close=${close} onChanged=${item.onChanged} />`;
     case 'personalData':
-      return html`<${PersonalDataDialog} close=${close} onSaved=${item.onSaved} />`;
+      return html`<${PersonalDataDialog} item=${item} close=${close} />`;
     case 'kmRate':
       return html`<${KmRateDialog} close=${close} onConfirm=${item.onConfirm} />`;
+    case 'handoverSelect':
+      return html`<${HandoverSelectDialog} item=${item} close=${close} />`;
+    case 'handoverDriver':
+      return html`<${HandoverDriverDialog} item=${item} close=${close} />`;
+    case 'handoverOffers':
+      return html`<${DialogCard} title=${item.title} buttons=${[
+        ['Später', () => { close(); item.onLater(); }], ['Übernehmen', () => { close(); item.onTake(); }]]}>
+        <div class="stack">${item.tasks.map((t) => html`<p><${OrderText} task=${t} /></p>`)}</div>
+      <//>`;
+    case 'teamCodeShow':
+      return html`<${DialogCard} title="Team-Code" onClose=${close} buttons=${[
+        ['Ändern', () => { dismiss(item); item.onChange(); }], ['Teilen', () => shareCode(item.code)]]}>
+        <div class="stack">
+          <div class="team-code">${item.code}</div>
+          <p>Diesen Code geben alle Fahrer einmal in ihrer App ein. Nur so lassen sich Aufträge übergeben und übernehmen.</p>
+        </div>
+      <//>`;
+    case 'teamCodeEnter':
+      return html`<${TeamCodeDialog} item=${item} close=${close} />`;
     default:
       return null;
   }
@@ -225,30 +247,36 @@ function CompleteShiftDialog({ id, close, onChanged }) {
 
 // ---------- Persönliche Daten ----------
 
-function PersonalDataDialog({ close, onSaved }) {
+/** item: title, hint, cancelLabel und fullNameRequired nur beim Einrichten der Dienstübergabe. */
+function PersonalDataDialog({ item, close }) {
   const h = header();
   const [name, setName] = useState(h.name);
   const [pnr, setPnr] = useState(h.personalnummer);
   const [kfz, setKfz] = useState(h.kennzeichen);
   const [kst, setKst] = useState(h.kostenstelle);
   const [pnrError, setPnrError] = useState(null);
+  const [nameError, setNameError] = useState(null);
   const save = () => {
     const pnrValue = pnr.trim();
     // Das Formular löscht Personalnummern unter 10000 beim Bearbeiten in Adobe.
-    if (pnrValue && Number(pnrValue) <= 9999) {
-      setPnrError('Mindestens 5 Ziffern');
-      return;
-    }
+    const pnrOk = !pnrValue || Number(pnrValue) > 9999;
+    const nameOk = !item.fullNameRequired || isFullName(name);
+    setPnrError(pnrOk ? null : 'Mindestens 5 Ziffern');
+    setNameError(nameOk ? null : 'Bitte Vor- und Nachname eingeben');
+    if (!pnrOk || !nameOk) return;
     setString('pdf_name', name.trim());
     setString('pdf_personalnummer', pnrValue);
     setString('pdf_kennzeichen', kfz.trim());
     setString('pdf_kostenstelle', kst.trim());
     close();
-    onSaved && onSaved();
+    hooks.onPersonalDataSaved?.();
+    item.onSaved?.();
   };
-  return html`<${DialogCard} title="Persönliche Daten" onClose=${close} buttons=${[['Abbrechen', close], ['Speichern', save]]}>
+  return html`<${DialogCard} title=${item.title || 'Persönliche Daten'} onClose=${close} buttons=${[[item.cancelLabel || 'Abbrechen', close], ['Speichern', save]]}>
     <div class="stack">
-      <${TextField} label="Name des Fahrers" value=${name} numeric=${false} maxLength=${null} capitalize="words" onInput=${setName} />
+      ${item.hint && html`<p>${item.hint}</p>`}
+      <${TextField} label=${item.fullNameRequired ? 'Vor- und Nachname' : 'Name des Fahrers'} value=${name} numeric=${false} maxLength=${null}
+        capitalize="words" error=${nameError} onInput=${(v) => { setName(v); setNameError(null); }} />
       <${TextField} label="Personalnummer" value=${pnr} maxLength=${null} error=${pnrError}
         onInput=${(v) => { setPnr(v); setPnrError(null); }} />
       <${TextField} label="Kfz-Kennzeichen" value=${kfz} numeric=${false} maxLength=${null} capitalize="characters" onInput=${setKfz} />
@@ -283,4 +311,78 @@ function KmRateDialog({ close, onConfirm }) {
         error=${errors.from} onInput=${(v) => { setFrom(v); setErrors({}); }} onEnter=${confirm} />
     </div>
   <//>`;
+}
+
+// ---------- Dienstübergabe ----------
+
+/** „PK 15 · BtM“, darunter der Auftraggeber. */
+function OrderText({ task }) {
+  const reasons = [task.hasBtm && 'BtM', task.hasAlk && 'Alk', task.hasVf && 'VF'].filter(Boolean);
+  return html`<span class="order-text">${[task.title, ...reasons].join(' · ')}
+    ${task.assignedBy && html`<small>Auftrag ${task.assignedBy}</small>`}</span>`;
+}
+
+function ChoiceRow({ role, checked, onClick, children }) {
+  return html`<button class="list-row pressable" role=${role} aria-checked=${checked} onClick=${onClick}>
+    <span class="choice"><span class="grow">${children}</span><i class=${`choice-mark ${role}`}>${checked && html`<${Icon} name="check" size=${20} stroke=${3.2} />`}</i></span>
+  </button>`;
+}
+
+function HandoverSelectDialog({ item, close }) {
+  const [selected, setSelected] = useState(() => (item.tasks.length === 1 ? [item.tasks[0]] : []));
+  const toggle = (task) => setSelected(selected.includes(task) ? selected.filter((t) => t !== task) : [...selected, task]);
+  const next = () => {
+    close();
+    item.onSelect(item.tasks.filter((t) => selected.includes(t)));
+  };
+  return html`<${DialogCard} title="Aufträge übergeben" onClose=${close} flush buttons=${[['Abbrechen', close], ['Weiter', next, !selected.length]]}>
+    ${item.tasks.map((task) => html`<${ChoiceRow} role="checkbox" checked=${selected.includes(task)} onClick=${() => toggle(task)}><${OrderText} task=${task} /><//>`)}
+  <//>`;
+}
+
+function HandoverDriverDialog({ item, close }) {
+  const [driver, setDriver] = useState(null);
+  const confirm = () => {
+    close();
+    item.onSelect(driver);
+  };
+  // Der Name steht vor dem Absenden noch einmal auf dem Knopf.
+  return html`<${DialogCard} title=${item.title} onClose=${close} flush
+      buttons=${[[driver ? `An ${driver.name} übergeben` : 'Fahrer wählen', confirm, !driver]]}>
+    ${item.drivers.map((d) => html`<${ChoiceRow} role="radio" checked=${driver === d} onClick=${() => setDriver(d)}>${d.name}<//>`)}
+  <//>`;
+}
+
+function TeamCodeDialog({ item, close }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState(null);
+  const save = () => {
+    const code = TeamCode.parse(text);
+    if (!code) {
+      setError('Der Code stimmt nicht. Bitte noch einmal prüfen.');
+      return;
+    }
+    close();
+    item.onSave(code);
+  };
+  return html`<${DialogCard} title="Team-Code" onClose=${close} buttons=${[['Neuen erstellen', () => { close(); item.onCreate(); }], ['Speichern', save]]}>
+    <div class="stack">
+      <p>Alle Fahrer nutzen denselben Code. Eine Person erstellt ihn, alle anderen geben ihn hier einmal ein.</p>
+      <${TextField} label="Team-Code" value=${text} placeholder="ABCD-EFGH-JKMN" numeric=${false} maxLength=${20} capitalize="characters"
+        error=${error} onInput=${(v) => { setText(v); setError(null); }} onEnter=${save} />
+    </div>
+  <//>`;
+}
+
+/** Muss direkt aus dem Tipp heraus laufen, sonst blockiert Safari das Teilen. */
+async function shareCode(code) {
+  const text = `Team-Code für die Poldi-App: ${code}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ text });
+    } else {
+      await navigator.clipboard.writeText(text);
+      showSnackbar('Team-Code kopiert');
+    }
+  } catch { /* abgebrochen */ }
 }

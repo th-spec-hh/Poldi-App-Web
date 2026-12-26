@@ -5,6 +5,8 @@ import {
 } from './store.js';
 import { Fmt } from './logic.js';
 import { pickFile, shareOrDownload } from './files.js';
+import { askOnFirstStart, onOpened, poll, showTeamCode } from './transfer.js';
+import { isInstallPending } from './ui/install.js';
 import { MainView } from './ui/main.js';
 import { FahrtenbuchView } from './ui/fahrtenbuch.js';
 import { ShiftDetailPage } from './ui/shiftdetail.js';
@@ -29,6 +31,22 @@ function App() {
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', checkAutoEnd);
+      clearInterval(t);
+    };
+  }, []);
+
+  // Dienstübergabe: beim Öffnen, beim Zurückkehren, sobald wieder Internet da ist und jede Minute.
+  useEffect(() => {
+    // Auf dem iPhone hat die installierte App einen eigenen Speicher, vorher lohnt die Abfrage nicht.
+    if (!isInstallPending()) askOnFirstStart();
+    onOpened();
+    const onVisible = () => { if (document.visibilityState === 'visible') onOpened(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOpened);
+    const t = setInterval(poll, 60000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOpened);
       clearInterval(t);
     };
   }, []);
@@ -82,6 +100,7 @@ function Drawer() {
         ${item('doc', 'Abrechnung (PDF)', 'abrechnung')}
       </div>
       <div class="drawer-items" style=${{ marginTop: '18px' }}>
+        <button class="drawer-item minor pressable" onClick=${() => { setDrawer(false); showTeamCode(); }}><${Icon} name="key" size=${24} /><span>Team-Code</span></button>
         <button class="drawer-item minor pressable" onClick=${backup}><${Icon} name="download" size=${24} /><span>Daten sichern</span></button>
         <button class="drawer-item minor pressable" onClick=${restore}><${Icon} name="upload" size=${24} /><span>Daten wiederherstellen</span></button>
       </div>

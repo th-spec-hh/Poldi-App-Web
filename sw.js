@@ -12,6 +12,8 @@ const FILES = [
   'js/store.js',
   'js/logic.js',
   'js/files.js',
+  'js/handover.js',
+  'js/transfer.js',
   'js/pdfform.js',
   'js/ui/common.js',
   'js/ui/icons.js',

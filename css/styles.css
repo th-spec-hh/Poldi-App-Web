@@ -93,6 +93,7 @@ svg.icon { display: block; flex: none; }
 }
 .btn.start { background: var(--active); }
 .btn.danger { background: var(--danger); }
+.btn.light { background: var(--primary-container); color: var(--primary); }
 .btn:disabled { background: var(--divider); color: var(--ink-muted); }
 .btn.big { min-height: 96px; font-size: 26px; border-radius: 26px; }
 .btn.small { min-height: 52px; font-size: 18px; border-radius: 16px; }
@@ -139,6 +140,15 @@ svg.icon { display: block; flex: none; }
 .done-btn { width: 56px; height: 56px; border-radius: 28px; border: 2px solid var(--outline); color: var(--ink-muted); display: flex; align-items: center; justify-content: center; flex: none; margin-left: 8px; }
 .done-mark { width: 48px; height: 48px; border-radius: 24px; background: var(--active); color: var(--on-primary); display: flex; align-items: center; justify-content: center; flex: none; margin-left: 8px; }
 
+.offer-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 12px; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--primary-container); color: var(--primary); font-size: 18px; font-weight: 700; }
+.offer-row span { flex: 1; }
+.waiting-list { margin-top: 12px; }
+.waiting-row { display: flex; align-items: center; min-height: 72px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--done-bg); }
+.waiting-row .grow { flex: 1; min-width: 0; }
+.waiting-row strong { display: block; font-size: 20px; overflow-wrap: anywhere; }
+.waiting-row .grow span { display: block; margin-top: 4px; font-size: 14px; color: var(--ink-muted); }
+.waiting-row button { flex: none; min-height: 56px; padding: 0 12px; font-size: 18px; font-weight: 700; color: var(--primary); }
+
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 120px 32px 0; }
 .empty-icon { width: 96px; height: 96px; border-radius: 48px; background: var(--primary-container); color: var(--primary); display: flex; align-items: center; justify-content: center; }
 .empty-state h2 { margin: 0; font-size: 28px; font-weight: 700; color: var(--primary); text-align: center; }
@@ -162,6 +172,14 @@ svg.icon { display: block; flex: none; }
 .dialog-body p { margin: 0; font-size: 17px; white-space: pre-line; }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; padding: 12px; flex-wrap: wrap; }
 .dialog-buttons button { min-height: 48px; padding: 0 12px; font-size: 18px; font-weight: 700; color: var(--primary); border-radius: 12px; }
+.dialog-buttons button:disabled { color: var(--outline); }
+.list-row > .choice { gap: 16px; padding-top: 8px; padding-bottom: 8px; font-size: 22px; }
+.choice .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.choice-mark { width: 28px; height: 28px; flex: none; display: flex; align-items: center; justify-content: center; border: 2px solid var(--outline); border-radius: 8px; color: var(--on-primary); }
+.choice-mark.radio { border-radius: 14px; }
+[aria-checked='true'] .choice-mark { background: var(--primary); border-color: var(--primary); }
+.order-text small { display: block; font-size: 16px; color: var(--ink-muted); }
+.team-code { font-size: 28px; font-weight: 700; color: var(--primary); -webkit-user-select: text; user-select: text; }
 .dialog-end { height: 20px; flex: none; }
 .dialog-end.flush { height: 8px; }
 .list-row { display: flex; flex-direction: column; width: 100%; }
@@ -253,7 +271,7 @@ svg.icon { display: block; flex: none; }
 /* ---------- Snackbar ---------- */
 .snackbar-wrap { position: fixed; left: 0; right: 0; z-index: 48; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; animation: snack 0.2s ease-out; }
 .snackbar { pointer-events: auto; width: 100%; max-width: 608px; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-radius: 14px; background: var(--ink); color: var(--on-primary); font-size: 17px; font-weight: 500; }
-.snackbar span { flex: 1; }
+.snackbar span { flex: 1; white-space: pre-line; }
 .snackbar button { color: var(--primary-container); font-weight: 700; min-height: 40px; }
 
 /* ---------- Fahrtenbuch ---------- */

@@ -4,6 +4,7 @@ import {
   taskLongPressed, markDone, moveTask, saveTasks,
 } from '../store.js';
 import { Fmt } from '../logic.js';
+import { handOverTapped, offerCount, orderCount, showOffers, takeBack, waitingOrders } from '../transfer.js';
 import { TopBar, PoldiButton, StatusChip, usePress } from './common.js';
 import { Icon } from './icons.js';
 import { InstallHint } from './install.js';
@@ -15,7 +16,7 @@ export function MainView() {
     <${TopBar} title="Poldi" icon="menu" label="Menü öffnen" onAction=${() => setDrawer(true)} />
     <main class="content with-bottombar">
       <${InstallHint} />
-      ${shift ? html`<${ShiftHeaderCard} shift=${shift} /><${TaskList} />` : html`<${EmptyShiftState} />`}
+      ${shift ? html`<${ShiftHeaderCard} shift=${shift} /><${TaskList} /><${WaitingList} />` : html`<${EmptyShiftState} />`}
     </main>
     <div class=${'bottombar' + (shift ? ' lined' : '')}>
       <div class="bottombar-inner">
@@ -38,7 +39,13 @@ function ShiftHeaderCard({ shift }) {
       <div style=${{ paddingTop: '8px' }}>
         <${PoldiButton} title="Dienst beenden" icon="stop" style="danger" size="small" onClick=${endActiveShiftTapped} />
       </div>
+      ${open > 0 && html`<div style=${{ paddingTop: '4px' }}>
+        <${PoldiButton} title="Aufträge übergeben" icon="handover" style="light" size="small" onClick=${handOverTapped} />
+      </div>`}
     </div>
+    ${offerCount() > 0 && html`<button class="offer-row pressable" onClick=${showOffers}>
+      <span>${orderCount(offerCount())} vom Vordienst</span><${Icon} name="chevronRight" size=${22} stroke=${2.8} />
+    </button>`}
     <div class="list-head">
       <span class="section" role="heading" aria-level="2">Einsatzorte</span>
       <span class="secondary">${open} offen · ${done} erledigt</span>
@@ -121,6 +128,24 @@ function TaskList() {
 
   return html`<div class="task-list" ref=${listRef}>
     ${S.tasks.map((task) => html`<${TaskRow} key=${task.id} task=${task} dragging=${draggingID === task.id} onGrip=${startDrag} />`)}
+  </div>`;
+}
+
+/** Übergebene Aufträge unter der Liste (item_handover.xml). */
+function WaitingList() {
+  const status = ({ state, to }) => {
+    if (state === 'TAKEN') return `Übernommen von ${to.name}`;
+    if (state === 'SENT') return `Wartet auf ${to.name}`;
+    return `An ${to.name}, wird gesendet, sobald Internet da ist`;
+  };
+  const items = waitingOrders();
+  if (!items.length) return null;
+  return html`<div class="task-list waiting-list">
+    ${items.map((item) => html`<div key=${item.id} class="waiting-row">
+      <div class="grow"><strong>${item.task.title}</strong><span>${status(item)}</span></div>
+      ${item.state !== 'TAKEN' && html`<button class="pressable" aria-label=${`${item.task.title} zurückholen`}
+        onClick=${() => takeBack(item)}>Zurückholen</button>`}
+    </div>`)}
   </div>`;
 }
 

@@ -1,7 +1,7 @@
 # Poldi (Web-App)
 
 Die Poldi-App als Web-App (PWA) für iPhone und Android: Dienste, Einsatzorte und Fahrtenbuch
-mit Abrechnungs-PDF. Stand: Android-App v2.4.0.
+mit Abrechnungs-PDF. Stand: Android-App v2.5.0.
 
 **Adresse:** https://th-spec-hh.github.io/Poldi-App-Web/
 
@@ -17,8 +17,13 @@ Nach dem ersten Öffnen läuft die App auch ohne Internet.
 
 ## Wichtig zu wissen
 
-- **Alle Daten bleiben auf dem Handy.** Dienste, Kilometerstände und persönliche Daten werden nur
-  im Speicher der App auf dem Gerät abgelegt, nichts geht an einen Server.
+- **Die Daten bleiben auf dem Handy.** Dienste, Kilometerstände, Personalnummer und Kennzeichen
+  liegen nur im Speicher der App. Einzige Ausnahme ist die Dienstübergabe.
+- **Dienstübergabe:** Offene Aufträge lassen sich an einen bestimmten Fahrer übergeben. Sie gehen
+  verschlüsselt über einen kleinen Zwischenspeicher bei Cloudflare und werden dort nach der
+  Übernahme gelöscht, spätestens nach 24 Stunden. Auch der eigene Name steht dort verschlüsselt in
+  der Fahrerliste (60 Tage). Lesen können das nur Geräte mit demselben **Team-Code** (Menü).
+  Ohne Team-Code wird nichts gesendet. Der Code ist nicht Teil der Datensicherung.
 - **Daten sichern:** Im Menü „Daten sichern“ erzeugt eine Datei, die man z. B. in „Dateien“ oder
   per Mail ablegt. „Daten wiederherstellen“ lädt sie wieder (z. B. auf einem neuen Handy).
   Wer in den Safari-Einstellungen die Website-Daten löscht, löscht auch die Poldi-Daten.
@@ -53,6 +58,8 @@ npx http-server -c-1 .                     # lokal unter http://localhost:8080
 | --- | --- |
 | `js/logic.js` | Formatierung, Datenmodell, Abrechnungsregeln (1:1 aus AbrechnungRows.kt) |
 | `js/pdfform.js` | PDF-Formular befüllen (aus AbrechnungForm.kt / AbrechnungPdf.kt) |
+| `js/handover.js` | Dienstübergabe: Verschlüsselung und Abgleich (aus Handover.kt) |
+| `js/transfer.js` | Dienstübergabe: Ablauf und Dialoge (aus HandoverController.kt) |
 | `js/store.js` | App-Zustand und Abläufe (MainActivity, Fahrtenbuch, Abrechnung, Auto-Ende) |
 | `js/ui/*` | Oberfläche (Hauptscreen, Ortsauswahl, Dialoge, Fahrtenbuch, Abrechnung) |
 | `sw.js` | Offline-Zwischenspeicher |

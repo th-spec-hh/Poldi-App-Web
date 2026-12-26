@@ -6,6 +6,9 @@ const isStandalone = () => window.matchMedia('(display-mode: standalone)').match
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+/** iPhone vor „Zum Home-Bildschirm“: Eingaben hier fehlen später in der installierten App. */
+export const isInstallPending = () => isIos() && !isStandalone();
+
 let deferredPrompt = null;
 const promptListeners = new Set();
 window.addEventListener('beforeinstallprompt', (e) => {
