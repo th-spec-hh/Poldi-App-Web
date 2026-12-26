@@ -1,6 +1,6 @@
 import { html, useEffect } from '../../vendor/preact-htm.js';
-import { S, findShift, closeShiftDetail, openShiftMenu, createdDate } from '../store.js';
-import { Fmt, AbrechnungRows, drivenKm } from '../logic.js';
+import { S, findShift, closeShiftDetail, openShiftMenu, createdDate, kmRates } from '../store.js';
+import { Fmt, AbrechnungRows, KmRate, drivenKm } from '../logic.js';
 import { TopBar } from './common.js';
 
 /** Detailseite eines beendeten Dienstes, liegt über dem Fahrtenbuch (ShiftDetailActivity.kt). */
@@ -73,9 +73,10 @@ function Billing({ shift, driven }) {
   const problems = AbrechnungRows.problemSummary(shift);
   const month = Fmt.dashMonthKey(shift.date);
   const created = month && createdDate(month);
+  const rate = KmRate.forMonth(kmRates(), month || '');
   return html`<div class="card billing">
     <strong class=${problems ? 'missing' : 'complete'}>${problems || 'Vollständig'}</strong>
-    ${driven !== null && html`<div>Erstattung: ${Fmt.euro(driven * 0.30)} € (${Fmt.km(driven)} km × 0,30 €)</div>`}
+    ${driven !== null && html`<div>Erstattung: ${KmRate.amount(driven, rate)} € (${Fmt.km(driven)} km × ${KmRate.format(rate)} €)</div>`}
     <div class="muted">${created ? `Monats-PDF erstellt am ${created}` : 'Monats-PDF noch nicht erstellt'}</div>
   </div>`;
 }

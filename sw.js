@@ -12,7 +12,7 @@ const FILES = [
   'js/store.js',
   'js/logic.js',
   'js/files.js',
-  'js/xfa.js',
+  'js/pdfform.js',
   'js/ui/common.js',
   'js/ui/icons.js',
   'js/ui/install.js',

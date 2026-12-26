@@ -33,7 +33,7 @@ export function StatusChip({ text, color, textColor = 'var(--on-primary)', minWi
 }
 
 /** Eingabefeld im Poldi-Stil – Kilometerstände (nur Ziffern, max. 6) und Textfelder. */
-export function TextField({ label, value, onInput, placeholder = '', numeric = true, maxLength = 6, error, autoFocus, capitalize = 'off', onEnter }) {
+export function TextField({ label, value, onInput, placeholder = '', numeric = true, decimal = false, maxLength = 6, error, autoFocus, capitalize = 'off', onEnter }) {
   const ref = useRef(null);
   // Sofort fokussieren (noch im Tipp-Ereignis), sonst öffnet iOS die Tastatur nicht.
   useLayoutEffect(() => {
@@ -49,7 +49,7 @@ export function TextField({ label, value, onInput, placeholder = '', numeric = t
   return html`<label class=${'field' + (error ? ' error' : '')}>
     <span class="field-label">${label}</span>
     <input ref=${ref} value=${value} placeholder=${placeholder} onInput=${handle}
-      inputmode=${numeric ? 'numeric' : 'text'} pattern=${numeric ? '[0-9]*' : undefined}
+      inputmode=${numeric ? 'numeric' : (decimal ? 'decimal' : 'text')} pattern=${numeric ? '[0-9]*' : undefined}
       autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize=${capitalize}
       enterkeyhint="done" onKeyDown=${(e) => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }} />
     ${error && html`<span class="error-text">${error}</span>`}

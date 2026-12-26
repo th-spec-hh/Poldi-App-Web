@@ -1,7 +1,7 @@
 # Poldi (Web-App)
 
 Die Poldi-App als Web-App (PWA) für iPhone und Android: Dienste, Einsatzorte und Fahrtenbuch
-mit Abrechnungs-PDF. Stand: Android-App v2.3.0.
+mit Abrechnungs-PDF. Stand: Android-App v2.4.0.
 
 **Adresse:** https://th-spec-hh.github.io/Poldi-App-Web/
 
@@ -24,7 +24,10 @@ Nach dem ersten Öffnen läuft die App auch ohne Internet.
   Wer in den Safari-Einstellungen die Website-Daten löscht, löscht auch die Poldi-Daten.
 - **Abrechnungs-PDF:** Beim ersten Mal fragt die App nach dem **leeren Fahrtenbuch-Formular**
   (PDF). Es liegt aus Datenschutzgründen nicht in diesem Repo; jeder wählt es einmal selbst aus.
-  Das fertige PDF lässt sich nur in Adobe Acrobat Reader richtig anzeigen.
+  Ab v2.4.0 ist es eine normale PDF, die sich überall öffnen und bearbeiten lässt; das alte
+  Adobe-Formular passt nicht mehr.
+- **Kilometersatz:** Standard 0,30 €. Unter „Abrechnung“ → „Ändern“ mit zwei Rückfragen änderbar,
+  gültig ab einem Monat.
 - **Automatisches Dienstende:** Ein vergessener Dienst endet 3 Stunden nach Schichtende. Eine
   Benachrichtigung gibt es im Browser nicht; Endpunkt und Kilometerstand fragt die App beim
   nächsten Öffnen ab.
@@ -49,7 +52,7 @@ npx http-server -c-1 .                     # lokal unter http://localhost:8080
 | Datei | Inhalt |
 | --- | --- |
 | `js/logic.js` | Formatierung, Datenmodell, Abrechnungsregeln (1:1 aus AbrechnungRows.kt) |
-| `js/xfa.js` | XFA-Formular befüllen (aus AbrechnungXfa.kt / AbrechnungPdf.kt) |
+| `js/pdfform.js` | PDF-Formular befüllen (aus AbrechnungForm.kt / AbrechnungPdf.kt) |
 | `js/store.js` | App-Zustand und Abläufe (MainActivity, Fahrtenbuch, Abrechnung, Auto-Ende) |
 | `js/ui/*` | Oberfläche (Hauptscreen, Ortsauswahl, Dialoge, Fahrtenbuch, Abrechnung) |
 | `sw.js` | Offline-Zwischenspeicher |

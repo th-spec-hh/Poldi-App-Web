@@ -462,3 +462,59 @@ function labelStartHour(label) {
   const t = label.split('-')[0].trim();
   return /^\d+$/.test(t) ? Number(t) : 0;
 }
+
+/**
+ * Kilometersatz (KmRate.kt), in Zehntelcent je km gerechnet, damit nichts durch Kommazahlen
+ * ungenau wird: 300 = 0,30 €. Änderungen gelten ab einem Monat („yyyy-MM“), frühere Monate
+ * rechnen weiter mit dem Satz, der damals galt.
+ */
+export const KmRate = {
+  default: 300,
+  /** Obergrenze gegen Tippfehler wie „35“ statt „0,35“. */
+  max: 1000,
+
+  /** Gespeichert wie auf Android: [{"from":"2027-07","rate":"0.35"}] */
+  parse(json) {
+    try {
+      return (JSON.parse(json) || [])
+        .map((c) => ({ from: String(c.from), rate: KmRate.parseInput(String(c.rate)) }))
+        .filter((c) => /^\d{4}-\d{2}$/.test(c.from) && c.rate !== null)
+        .sort((a, b) => a.from.localeCompare(b.from));
+    } catch {
+      return [];
+    }
+  },
+  toJson: (changes) => JSON.stringify(changes.map((c) => ({ from: c.from, rate: KmRate.format(c.rate).replace(',', '.') }))),
+  /** Neue Änderung eintragen; eine vorhandene für denselben Monat wird ersetzt. */
+  with: (changes, change) => [...changes.filter((c) => c.from !== change.from), change]
+    .sort((a, b) => a.from.localeCompare(b.from)),
+  /** Satz, der im Monat („yyyy-MM“) gilt. */
+  forMonth: (changes, month) => changes.filter((c) => c.from <= month).pop()?.rate ?? KmRate.default,
+
+  /** Betrag in Euro, kaufmännisch gerundet: „73,20“ */
+  amount(km, rate) {
+    const cents = Math.floor((km * rate + 5) / 10);
+    return `${Math.floor(cents / 100)},${pad2(cents % 100)}`;
+  },
+  /** Eingabe wie „0,35“ oder „0.35“; null, wenn ungültig oder zu hoch. */
+  parseInput(value) {
+    const m = /^(\d{1,2})(?:[.,](\d{1,3}))?$/.exec(value.trim().replace(/\s*€$/, ''));
+    if (!m) return null;
+    const rate = Number(m[1]) * 1000 + Number((m[2] || '').padEnd(3, '0'));
+    return rate > 0 && rate <= KmRate.max ? rate : null;
+  },
+  /** Eingabe „MM.JJJJ“ → „yyyy-MM“; null, wenn ungültig. */
+  parseMonth(value) {
+    const m = /^(\d{1,2})[./](20\d{2})$/.exec(value.trim());
+    return m && Number(m[1]) >= 1 && Number(m[1]) <= 12 ? `${m[2]}-${m[1].padStart(2, '0')}` : null;
+  },
+  /** Vorschlag für „gültig ab“: der Folgemonat als „MM.JJJJ“. */
+  nextMonth(d = new Date()) {
+    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    return `${pad2(next.getMonth() + 1)}.${next.getFullYear()}`;
+  },
+  /** 300 → „0,30“, 385 → „0,385“ */
+  format(rate) {
+    return (rate / 1000).toFixed(rate % 10 ? 3 : 2).replace('.', ',');
+  },
+};

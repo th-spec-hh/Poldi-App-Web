@@ -2,11 +2,11 @@
 // AbrechnungActivity, ShiftAutoEndWorker). Ein Store für alle Screens; nach jeder Änderung
 // ruft er changed() auf, die Oberfläche zeichnet sich dann neu.
 import {
-  Fmt, ShiftPoint, AbrechnungRows, normalizeTask, normalizeShift, taskToJson, uuid,
+  Fmt, ShiftPoint, AbrechnungRows, KmRate, normalizeTask, normalizeShift, taskToJson, uuid,
   clinics, isPoliceLocation, autoEndTime, shiftDate, parseKm, applyReasons, isVisitOf,
 } from './logic.js';
 
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
 
 const ls = {
   get(key) {
@@ -637,11 +637,19 @@ export function currentRows(month) {
   return AbrechnungRows.build(monthShifts.filter((s) => AbrechnungRows.problems(s).length === 0));
 }
 
+// ---------- Kilometersatz ----------
+
+export const kmRates = () => KmRate.parse(ls.get('km_rates'));
+export function changeKmRate(change) {
+  ls.set('km_rates', KmRate.toJson(KmRate.with(kmRates(), change)));
+  changed();
+}
+
 export { changed as notify, parseKm, ShiftPoint };
 
 // ---------- Datensicherung ----------
 
-const BACKUP_KEYS = ['pdf_name', 'pdf_personalnummer', 'pdf_kennzeichen', 'pdf_kostenstelle'];
+const BACKUP_KEYS = ['pdf_name', 'pdf_personalnummer', 'pdf_kennzeichen', 'pdf_kostenstelle', 'km_rates'];
 
 export function exportBackup() {
   const settings = {};

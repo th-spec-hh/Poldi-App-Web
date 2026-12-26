@@ -1,9 +1,9 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import {
-  S, setScreen, present, header, createdDate, setCreatedDate, currentRows, showSnackbar,
+  S, setScreen, present, header, createdDate, setCreatedDate, currentRows, showSnackbar, kmRates, changeKmRate,
 } from '../store.js';
-import { Fmt, AbrechnungRows } from '../logic.js';
-import { makePdf, checkBlankForm } from '../xfa.js';
+import { Fmt, AbrechnungRows, KmRate } from '../logic.js';
+import { makePdf, checkBlankForm } from '../pdfform.js';
 import { loadBlankForm, saveBlankForm, pdfDeps, pickFile, shareOrDownload } from '../files.js';
 import { TopBar, PoldiButton, FilterChip } from './common.js';
 
@@ -67,7 +67,7 @@ export function AbrechnungView() {
     if (!form) {
       present({
         type: 'message', title: 'Leeres Formular fehlt',
-        text: 'Wähle einmal das leere Fahrtenbuch-Formular (PDF) aus. Es bleibt nur auf diesem Gerät gespeichert.',
+        text: 'Wähle einmal das neue leere Fahrtenbuch-Formular (PDF) aus. Das alte Adobe-Formular passt nicht mehr. Es bleibt nur auf diesem Gerät gespeichert.',
         buttons: [['Formular wählen', async () => { form = await chooseForm(); if (form) create(m); }]],
       });
       return;
@@ -75,14 +75,14 @@ export function AbrechnungView() {
     setCreating(true);
     try {
       const rows = currentRows(m);
-      const bytes = await makePdf(form.bytes, rows, h, await pdfDeps());
+      const bytes = await makePdf(form.bytes, rows, h, KmRate.forMonth(kmRates(), m), await pdfDeps());
       setCreatedDate(m);
       setRecreate((r) => { const n = new Set(r); n.delete(m); return n; });
       const filename = `Fahrtenbuch_${m}.pdf`;
       // Teilen braucht einen frischen Tipp, deshalb ein eigener Dialog.
       present({
         type: 'message', title: 'PDF erstellt',
-        text: `${filename} ist fertig. Zum Öffnen in Adobe Acrobat Reader sichern oder per Mail senden.`,
+        text: `${filename} ist fertig. Es lässt sich auf Handy und PC öffnen und bearbeiten.`,
         buttons: [['Teilen / Sichern', () => shareOrDownload(bytes, filename, 'application/pdf')]],
       });
     } catch (e) {
@@ -137,7 +137,7 @@ function Details({ month, monthShifts, incomplete, rows, blank, chooseForm }) {
   let summary;
   if (!rows.length) summary = 'Noch kein vollständiger Dienst in diesem Monat.';
   else if (rows.length > AbrechnungRows.maxRows) summary = `${rows.length} Zeilen – das Formular hat nur ${AbrechnungRows.maxRows}.`;
-  else summary = `${shiftCount} ${shiftCount === 1 ? 'Dienst' : 'Dienste'} · ${rows.length} von ${AbrechnungRows.maxRows} Zeilen · ${Fmt.km(km)} km · ${Fmt.euro(km * 0.30)} €`;
+  else summary = `${shiftCount} ${shiftCount === 1 ? 'Dienst' : 'Dienste'} · ${rows.length} von ${AbrechnungRows.maxRows} Zeilen · ${Fmt.km(km)} km · ${KmRate.amount(km, KmRate.forMonth(kmRates(), month))} €`;
 
   return html`
     <div class="section mt24 mb10">Persönliche Daten</div>
@@ -146,6 +146,8 @@ function Details({ month, monthShifts, incomplete, rows, blank, chooseForm }) {
       <span class="link">Persönliche Daten eingeben</span>
     </button>
 
+    <${KmRateCard} month=${month} />
+
     <div class="section mt24 mb10">Formular</div>
     <button class="card info-card pressable" onClick=${chooseForm}>
       ${blank === undefined
@@ -153,7 +155,7 @@ function Details({ month, monthShifts, incomplete, rows, blank, chooseForm }) {
     : blank
       ? html`<p>Leeres Fahrtenbuch-Formular gespeichert ✓<br /><span class="secondary">${blank.name}</span></p>
                <span class="link">Anderes Formular wählen</span>`
-      : html`<p>Noch kein leeres Formular ausgewählt. Es wird nur auf diesem Gerät gespeichert.</p>
+      : html`<p>Noch kein leeres Formular ausgewählt. Ab Version 2.4.0 wird das neue Formular gebraucht. Es wird nur auf diesem Gerät gespeichert.</p>
                <span class="link">Leeres Formular auswählen</span>`}
     </button>
 
@@ -174,6 +176,48 @@ function Details({ month, monthShifts, incomplete, rows, blank, chooseForm }) {
       ${rows.map((r, i) => html`${i > 0 && html`<div class="divider"></div>`}<${PreviewRow} n=${i + 1} row=${r} />`)}
     </div>`}
     <div class="secondary mt10">${summary}</div>`;
+}
+
+// ---------- Kilometersatz ----------
+
+function KmRateCard({ month }) {
+  const changes = kmRates();
+  // Spätere Änderungen nennen, damit klar ist, warum hier noch der alte Satz steht.
+  const next = changes.find((c) => c.from > month);
+  return html`
+    <div class="section mt24 mb10">Kilometersatz</div>
+    <div class="card rate-card">
+      <p>${KmRate.format(KmRate.forMonth(changes, month))} € je km
+        ${next && html`<span class="secondary">Ab ${Fmt.monthTitleDash(next.from)}: ${KmRate.format(next.rate)} €</span>`}</p>
+      <button class="link pressable" aria-label="Kilometersatz ändern" onClick=${confirmKmRateChange}>Ändern</button>
+    </div>`;
+}
+
+/** Schritt 1: Warnhinweis, bevor etwas eingegeben werden kann. */
+function confirmKmRateChange() {
+  present({
+    type: 'confirm', title: 'Kilometersatz wirklich ändern?', confirmLabel: 'Weiter',
+    message: 'ACHTUNG: Nur nach Rücksprache mit der Leitung, da sich das Travelmanagement daran orientiert.',
+    // Schritt 2: Eingabe von Satz und Monat.
+    onConfirm: () => present({ type: 'kmRate', onConfirm: confirmKmRateValue }),
+  });
+}
+
+/** Schritt 3: Rückfrage mit dem konkreten Wert; erst danach wird gespeichert. */
+function confirmKmRateValue(change) {
+  const since = Fmt.monthTitleDash(change.from);
+  // Schon erstellte PDFs ändern sich nicht von selbst, deshalb hier nennen.
+  const created = [...new Set(S.shifts.map((s) => Fmt.dashMonthKey(s.date)))]
+    .filter((m) => m && m >= change.from && createdDate(m)).sort().map(Fmt.monthTitleDash);
+  present({
+    type: 'confirm', title: `Wirklich ändern auf ${KmRate.format(change.rate)}\u00a0€?`, confirmLabel: 'Ändern',
+    message: `Gilt für Abrechnungen ab ${since}.\n\n${created.length ? `Bereits erstellt und dann neu zu erstellen: ${created.join(', ')}.\n\n` : ''}`
+      + 'ACHTUNG: Der Wert wird in die finale Abrechnung übernommen und sollte nur nach Bestätigung durch die Leitung geändert werden.',
+    onConfirm: () => {
+      changeKmRate(change);
+      showSnackbar(`Kilometersatz ab ${since}: ${KmRate.format(change.rate)} €`);
+    },
+  });
 }
 
 function PreviewRow({ n, row }) {

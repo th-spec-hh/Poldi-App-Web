@@ -298,6 +298,10 @@ svg.icon { display: block; flex: none; }
 .info-card { display: block; width: 100%; padding: 16px; text-align: left; }
 .info-card p { margin: 0 0 8px; font-size: 17px; line-height: 1.5; white-space: pre-line; }
 .info-card .link { font-size: 20px; font-weight: 700; color: var(--link); }
+.rate-card { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; }
+.rate-card p { flex: 1; margin: 0; font-size: 18px; }
+.rate-card p span { display: block; font-size: 16px; }
+.rate-card .link { min-height: 48px; padding: 0 12px; font-size: 18px; font-weight: 700; color: var(--link); }
 .missing-row { display: block; width: 100%; padding: 12px 16px; text-align: left; }
 .missing-row strong { display: block; font-size: 20px; }
 .missing-row span { display: block; font-size: 16px; color: var(--warning); margin-top: 4px; }

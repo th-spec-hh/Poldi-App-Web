@@ -1,12 +1,12 @@
 // Logik-Tests (node --test). Entsprechen AbrechnungRowsTest.kt der Android-App.
 // Der PDF-Probelauf braucht das leere Formular, das nicht im Repo liegt:
-//   POLDI_BLANK_PDF=/pfad/fahrtenbuch_blanko.pdf node --test tests/
+//   POLDI_BLANK_PDF=/pfad/leeres_formular.pdf node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { AbrechnungRows, Fmt, normalizeShift, normalizeTask, applyReasons, autoEndTime, shiftDate } from '../js/logic.js';
-import { makePdf, checkBlankForm } from '../js/xfa.js';
+import { AbrechnungRows, KmRate, Fmt, normalizeShift, normalizeTask, applyReasons, autoEndTime, shiftDate } from '../js/logic.js';
+import { makePdf, checkBlankForm, formValues } from '../js/pdfform.js';
 
 function shift(date, label, start, kmStart, kmEnd, ...stops) {
   return normalizeShift({
@@ -122,15 +122,21 @@ const blank = process.env.POLDI_BLANK_PDF;
 test('PDF-Probelauf', { skip: !blank || !existsSync(blank) ? 'POLDI_BLANK_PDF nicht gesetzt' : false }, async () => {
   const require = createRequire(import.meta.url);
   const PDFLib = require('pdf-lib');
-  const { DOMParser, XMLSerializer } = require('@xmldom/xmldom');
-  const deps = { PDFLib, DOMParser, XMLSerializer };
+  const deps = { PDFLib };
   const bytes = readFileSync(blank);
   assert.equal(await checkBlankForm(bytes, deps), true);
   const rows = AbrechnungRows.build([s1(), s2()]);
   const out = await makePdf(bytes, rows, {
     name: 'Test Fahrer', personalnummer: '123456', kennzeichen: 'HH-AB 123', kostenstelle: '12345678',
-  }, deps);
-  assert.ok(out.length > 100000);
+  }, 350, deps);
+  const form = (await PDFLib.PDFDocument.load(out)).getForm();
+  assert.equal(form.getTextField('Gesamterstattung').getText(), '54.25');
+  assert.equal(form.getTextField('Kilometersatz').getText(), '0.35');
+  assert.ok(form.getCheckBox('abWohnung_01').isChecked());
+  // Ein ausgefülltes Formular taugt nicht als Vorlage, eine fremde PDF auch nicht.
+  await assert.rejects(checkBlankForm(out, deps), /schon ausgefüllt/);
+  await assert.rejects(checkBlankForm(await (await PDFLib.PDFDocument.create()).save(), deps), /nicht das neue/);
+  await assert.rejects(checkBlankForm(new Uint8Array([1, 2, 3]), deps), /nicht das neue/);
   if (process.env.POLDI_OUT_PDF) writeFileSync(process.env.POLDI_OUT_PDF, out);
 });
 
@@ -183,4 +189,41 @@ test('Gründe ändern die Abrechnung nicht', () => {
   const flagged = s2();
   flagged.visited.forEach((v) => Object.assign(v, { hasBtm: true, hasAlk: true, hasVf: true }));
   assert.deepEqual(AbrechnungRows.build([flagged]), AbrechnungRows.build([plain]));
+});
+
+test('Kilometersatz gilt ab Stichmonat, frühere Monate bleiben', () => {
+  const changes = KmRate.with(KmRate.with([], { from: '2028-01', rate: 385 }), { from: '2027-07', rate: 350 });
+  const at = (m) => KmRate.format(KmRate.forMonth(changes, m));
+  assert.deepEqual(['2027-06', '2027-07', '2027-12', '2028-01'].map(at), ['0,30', '0,35', '0,35', '0,385']);
+  assert.equal(KmRate.forMonth(KmRate.parse('kaputt'), '2026-12'), 300);
+  assert.equal(KmRate.forMonth(KmRate.parse(null), '2026-12'), 300);
+  const replaced = KmRate.with(changes, { from: '2027-07', rate: 360 });
+  assert.equal(replaced.length, 2);
+  assert.deepEqual(KmRate.parse(KmRate.toJson(replaced)), replaced);
+});
+
+test('Kilometersatz: Eingaben, Vorschlag und Rundung', () => {
+  assert.equal(KmRate.parseInput('0,35'), 350);
+  assert.equal(KmRate.parseInput(' 0.4 '), 400);
+  assert.equal(KmRate.parseInput('1,00'), 1000);
+  for (const bad of ['', '35', '0', '0,00', '-0,3', '0,3555', 'abc', '1,01', ',', '1.2.3']) assert.equal(KmRate.parseInput(bad), null, bad);
+  assert.equal(KmRate.parseMonth('7.2027'), '2027-07');
+  for (const bad of ['13.2027', '00.2027', '2027', '07.27', '']) assert.equal(KmRate.parseMonth(bad), null, bad);
+  assert.equal(KmRate.nextMonth(new Date(2026, 11, 31)), '01.2027');
+  assert.equal(KmRate.nextMonth(new Date(2027, 0, 31)), '02.2027');
+  assert.equal(KmRate.amount(244, 300), '73,20');
+  assert.equal(KmRate.amount(1, 385), '0,39');
+});
+
+test('Formularwerte wie in der Android-App', () => {
+  const rows = [
+    { date: '10.10.2026', abWohnung: true, fahrtziel: '21,', kunde: 'Poldi', kmStart: 999990, kmEnd: 1000034 },
+    { date: null, bisUke: true, fahrtziel: 'AK Alt.', kunde: '', kmStart: 1000034, kmEnd: 1004000 },
+  ];
+  const { texts, checks } = formValues(rows, { name: 'Test' }, 350);
+  assert.deepEqual(checks, ['abWohnung_01', 'bisUKE_02']);
+  assert.deepEqual(texts.KmBeginn_01, { raw: '999990', shown: '999.990' });
+  assert.deepEqual(texts.Gesamterstattung, { raw: '1403.50', shown: '1.403,50 €' });
+  assert.equal(texts.Datum_02, undefined);
+  assert.throws(() => formValues(Array(27).fill(rows[0]), {}, 300), /26 Zeilen/);
 });

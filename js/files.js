@@ -3,7 +3,9 @@
 
 const DB_NAME = 'poldi';
 const STORE = 'files';
-const BLANK_KEY = 'fahrtenbuch_blanko';
+// Bis v2.3.0 lag unter „fahrtenbuch_blanko“ das alte Adobe-Formular; es wird nicht mehr gebraucht.
+const OLD_BLANK_KEY = 'fahrtenbuch_blanko';
+const BLANK_KEY = 'fahrtenbuch_formular';
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -36,7 +38,10 @@ export async function loadBlankForm() {
 }
 
 export async function saveBlankForm(bytes, name) {
-  await tx('readwrite', (s) => s.put({ bytes: bytes.slice().buffer, name, savedAt: Date.now() }, BLANK_KEY));
+  await tx('readwrite', (s) => {
+    s.delete(OLD_BLANK_KEY);
+    return s.put({ bytes: bytes.slice().buffer, name, savedAt: Date.now() }, BLANK_KEY);
+  });
 }
 
 export async function deleteBlankForm() {
@@ -64,7 +69,7 @@ export function loadPdfLib() {
 
 export async function pdfDeps() {
   const PDFLib = await loadPdfLib();
-  return { PDFLib, DOMParser: window.DOMParser, XMLSerializer: window.XMLSerializer };
+  return { PDFLib };
 }
 
 /** Datei auswählen lassen; liefert File oder null. */

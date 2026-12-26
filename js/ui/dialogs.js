@@ -1,14 +1,14 @@
 import { html, useState, useEffect } from '../../vendor/preact-htm.js';
 import {
-  S, dismiss, present, findShift, updateShift, setKm, changeEndPoint, header, setString, showSnackbar,
+  S, dismiss, present, findShift, updateShift, setKm, changeEndPoint, header, setString, showSnackbar, kmRates,
 } from '../store.js';
-import { Fmt, ShiftPoint, shiftOptions, AbrechnungRows, parseKm } from '../logic.js';
+import { Fmt, ShiftPoint, shiftOptions, AbrechnungRows, KmRate, parseKm } from '../logic.js';
 import { CloseButton, TextField, FilterChip } from './common.js';
 import { Icon } from './icons.js';
 
 /** Wie setCancelable() auf Android: Tipp neben den Dialog schließt ihn. */
 const cancelable = new Set(['confirm', 'kmEdit', 'startKmEdit', 'startPointEdit', 'endpointEdit', 'menu',
-  'completeShift', 'personalData', 'message']);
+  'completeShift', 'personalData', 'kmRate', 'message']);
 
 /** Zeigt den obersten Dialog über allen Screens (Android: MaterialAlertDialog). */
 export function DialogHost() {
@@ -103,6 +103,8 @@ function DialogContent({ item, close }) {
       return html`<${CompleteShiftDialog} id=${item.shiftID} close=${close} onChanged=${item.onChanged} />`;
     case 'personalData':
       return html`<${PersonalDataDialog} close=${close} onSaved=${item.onSaved} />`;
+    case 'kmRate':
+      return html`<${KmRateDialog} close=${close} onConfirm=${item.onConfirm} />`;
     default:
       return null;
   }
@@ -251,6 +253,34 @@ function PersonalDataDialog({ close, onSaved }) {
         onInput=${(v) => { setPnr(v); setPnrError(null); }} />
       <${TextField} label="Kfz-Kennzeichen" value=${kfz} numeric=${false} maxLength=${null} capitalize="characters" onInput=${setKfz} />
       <${TextField} label="Kostenstelle" value=${kst} maxLength=${null} onInput=${setKst} onEnter=${save} />
+    </div>
+  <//>`;
+}
+
+// ---------- Kilometersatz ----------
+
+function KmRateDialog({ close, onConfirm }) {
+  const [rate, setRate] = useState('');
+  const [from, setFrom] = useState(() => KmRate.nextMonth());
+  const [errors, setErrors] = useState({});
+  const confirm = () => {
+    const newRate = KmRate.parseInput(rate);
+    const month = KmRate.parseMonth(from);
+    const found = {};
+    if (newRate === null) found.rate = `Betrag bis ${KmRate.format(KmRate.max)} €, z. B. 0,35`;
+    if (month === null) found.from = 'Monat und Jahr, z. B. 07.2027';
+    if (newRate !== null && month !== null && newRate === KmRate.forMonth(kmRates(), month)) found.rate = 'Dieser Satz gilt dort bereits';
+    setErrors(found);
+    if (found.rate || found.from) return;
+    close();
+    onConfirm({ from: month, rate: newRate });
+  };
+  return html`<${DialogCard} title="Neuer Kilometersatz" onClose=${close} buttons=${[['Abbrechen', close], ['Bestätigen', confirm]]}>
+    <div class="stack">
+      <${TextField} label="Neuer Satz in € je km" value=${rate} placeholder="z. B. 0,35" numeric=${false} decimal maxLength=${7}
+        error=${errors.rate} autoFocus onInput=${(v) => { setRate(v); setErrors({}); }} />
+      <${TextField} label="Gültig ab (MM.JJJJ)" value=${from} numeric=${false} maxLength=${7}
+        error=${errors.from} onInput=${(v) => { setFrom(v); setErrors({}); }} onEnter=${confirm} />
     </div>
   <//>`;
 }
